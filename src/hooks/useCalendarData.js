@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { format, startOfDay } from 'date-fns'
-import { supabase } from '../lib/supabase'
+import { supabase, withSessionRetry } from '../lib/supabase'
 import { computeTimeLogged } from '../lib/time'
 
 function normalizeTasks(data = []) {
@@ -95,23 +95,32 @@ export function useCalendarData(session) {
   useEffect(() => {
     const channel = supabase
       .channel('calendar-tasks-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
-        const task = payload.new
-        if (!task || task.archived) return
-        const [normalized] = normalizeTasks([task])
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
+        // Refetch the joined row — payload.new is the bare tasks row without
+        // task_tags/subtasks, which would otherwise wipe tags & subtask counts.
+        const { data } = await supabase
+          .from('tasks')
+          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
+          .eq('id', payload.new.id)
+          .single()
+        if (!data || data.archived) return
+        const [normalized] = normalizeTasks([data])
         setTasks(prev => prev.some(t => t.id === normalized.id)
           ? prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t)
           : [...prev, normalized]
         )
       })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
-        const task = payload.new
-        if (!task) return
-        if (task.archived) {
-          setTasks(prev => prev.filter(t => t.id !== task.id))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
+        const { data } = await supabase
+          .from('tasks')
+          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
+          .eq('id', payload.new.id)
+          .single()
+        if (!data || data.archived) {
+          setTasks(prev => prev.filter(t => t.id !== payload.new.id))
           return
         }
-        const [normalized] = normalizeTasks([task])
+        const [normalized] = normalizeTasks([data])
         setTasks(prev => prev.some(t => t.id === normalized.id)
           ? prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t)
           : [...prev, normalized]
@@ -177,11 +186,11 @@ export function useCalendarData(session) {
     const deadline = new Date(date)
     deadline.setHours(now.getHours(), now.getMinutes(), 0, 0)
 
-    const { data } = await supabase
+    const { data } = await withSessionRetry(() => supabase
       .from('tasks')
       .insert({ user_id: session.user.id, title, status: 'not_started', deadline: deadline.toISOString() })
       .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-      .single()
+      .single())
 
     if (data) {
       const [normalized] = normalizeTasks([data])

@@ -6,7 +6,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import clsx from 'clsx'
-import { supabase } from '../lib/supabase'
+import { supabase, withSessionRetry } from '../lib/supabase'
 import { computeTimeLogged } from '../lib/time'
 import { sendNtfyNotification, getDeadlinePendingTasks, getOverduePendingTasks, getHourlyOverdueTasks, markHourlyOverdueNotified, pruneOverdueTimestamps, getRecurringNotifyTasks, markRecurringHourlyNotified } from '../lib/notifications'
 import KanbanColumn from '../components/board/KanbanColumn'
@@ -281,11 +281,11 @@ export default function BoardPage({ session }) {
     const minPos   = colTasks.length ? Math.min(...colTasks.map(t => t.position ?? 0)) : 0
     const position = minPos - 1000
     const timerUpdate = status === 'in_progress' ? { timer_started_at: new Date().toISOString() } : {}
-    const { data } = await supabase
+    const { data } = await withSessionRetry(() => supabase
       .from('tasks')
       .insert({ user_id: session.user.id, title, status, position, ...timerUpdate })
       .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-      .single()
+      .single())
     if (!data) return
     if (tagIds.length > 0) {
       await supabase.from('task_tags').insert(tagIds.map(tag_id => ({ task_id: data.id, tag_id })))
@@ -328,11 +328,11 @@ export default function BoardPage({ session }) {
           duration_seconds: secs,
         })
       }
-      await supabase.from('tasks').update({
+      await withSessionRetry(() => supabase.from('tasks').update({
         status: 'on_hold',
         timer_started_at: null,
         time_spent_seconds: newTimeSecs,
-      }).eq('id', task.id)
+      }).eq('id', task.id))
     } else if (task.status === 'on_hold') {
       const timerStartedAt = now.toISOString()
       setTasks(prev => prev.map(t => t.id === task.id ? {
@@ -341,10 +341,10 @@ export default function BoardPage({ session }) {
         timer_started_at: timerStartedAt,
         isTimerActive: true,
       } : t))
-      await supabase.from('tasks').update({
+      await withSessionRetry(() => supabase.from('tasks').update({
         status: 'in_progress',
         timer_started_at: timerStartedAt,
-      }).eq('id', task.id)
+      }).eq('id', task.id))
     }
   }
 

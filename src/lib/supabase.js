@@ -18,3 +18,15 @@ export async function recoverSession() {
   const { data } = await supabase.auth.refreshSession()
   return !!data?.session
 }
+
+// Run a Supabase write; if it fails (commonly an expired token after a
+// backgrounded PWA resumes), refresh the session and try once more. Pass a thunk
+// that builds the query fresh each call. Returns the final { data, error }.
+export async function withSessionRetry(run) {
+  let res = await run()
+  if (res?.error) {
+    await recoverSession()
+    res = await run()
+  }
+  return res
+}

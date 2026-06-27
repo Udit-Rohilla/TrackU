@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { format, isToday, isBefore, startOfDay, endOfDay } from 'date-fns'
 import clsx from 'clsx'
-import { supabase, recoverSession } from '../lib/supabase'
+import { supabase, recoverSession, withSessionRetry } from '../lib/supabase'
 import { computeTimeLogged } from '../lib/time'
 import { TaskCardDisplay } from '../components/board/TaskCard'
 import TaskModal from '../components/tasks/TaskModal'
@@ -214,11 +214,11 @@ export default function TodayPage({ session }) {
           duration_seconds: secs,
         })
       }
-      await supabase.from('tasks').update({
+      await withSessionRetry(() => supabase.from('tasks').update({
         status: 'on_hold',
         timer_started_at: null,
         time_spent_seconds: newTimeSecs,
-      }).eq('id', task.id)
+      }).eq('id', task.id))
     } else if (task.status === 'on_hold') {
       const timerStartedAt = now.toISOString()
       setTasks(prev => prev.map(t => t.id === task.id ? {
@@ -227,10 +227,10 @@ export default function TodayPage({ session }) {
         timer_started_at: timerStartedAt,
         isTimerActive: true,
       } : t))
-      await supabase.from('tasks').update({
+      await withSessionRetry(() => supabase.from('tasks').update({
         status: 'in_progress',
         timer_started_at: timerStartedAt,
-      }).eq('id', task.id)
+      }).eq('id', task.id))
     }
   }
 

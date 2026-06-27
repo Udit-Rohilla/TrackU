@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, withSessionRetry } from '../lib/supabase'
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -187,14 +187,14 @@ export function useRecurring(session) {
     const onTime = !nextDue || today <= nextDue
     const newStreak = onTime ? (task.streak_count || 0) + 1 : 1
 
-    supabase.from('recurring_history').insert({
+    withSessionRetry(() => supabase.from('recurring_history').insert({
       task_id: task.id,
       user_id: task.user_id,
       due_at: nextDue?.toISOString() || now.toISOString(),
       completed_at: now.toISOString(),
       was_completed: true,
       note: note || null,
-    })
+    }))
 
     const updates = {
       last_completed_at: now.toISOString(),
@@ -202,7 +202,8 @@ export function useRecurring(session) {
       streak_count: newStreak,
       status: 'not_started',
     }
-    await supabase.from('tasks').update(updates).eq('id', taskId)
+    const { error } = await withSessionRetry(() => supabase.from('tasks').update(updates).eq('id', taskId))
+    if (error) { console.error('markDone failed:', error.message); return }
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, ...updates } : t))
   }
 
@@ -216,7 +217,8 @@ export function useRecurring(session) {
   }
 
   async function addTask(recurrenceType, title) {
-    const { data } = await supabase
+    const now = new Date()
+    const { data } = await withSessionRetry(() => supabase
       .from('tasks')
       .insert({
         user_id: session.user.id,
@@ -224,9 +226,14 @@ export function useRecurring(session) {
         status: 'not_started',
         is_recurring: true,
         recurrence_type: recurrenceType,
+        recurrence_config: {},
+        // Auto-set the reminder to now so the task notifies without extra setup;
+        // changeable via the time picker. (weekly/monthly/yearly still need their
+        // day/month configured before they match a date.)
+        recurring_reminder_minutes: now.getHours() * 60 + now.getMinutes(),
       })
       .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-      .single()
+      .single())
     if (data) {
       const [normalized] = normalizeRecurring([data])
       setTasks(prev => [...prev, normalized])
