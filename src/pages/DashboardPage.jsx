@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { format, subDays, isToday, startOfDay } from 'date-fns'
 import clsx from 'clsx'
 import { supabase } from '../lib/supabase'
@@ -30,8 +30,37 @@ export default function DashboardPage({ session }) {
   const [stats, setStats]           = useState(null)
   const [weeklyData, setWeeklyData] = useState([])
   const [topStreaks, setTopStreaks]  = useState([])
+  const refetchTimer = useRef(null)
 
-  useEffect(() => { fetchAll() }, [])
+  useEffect(() => { fetchAll() }, [session.user.id])
+
+  // Recompute when the page regains focus — catches changes made on other
+  // devices/tabs (and time_logs / running-timer drift) that realtime can't.
+  useEffect(() => {
+    function onVisible() { if (document.visibilityState === 'visible') fetchAll() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
+  }, [])
+
+  // Live updates while the page is open. Stats are aggregates, so any task change
+  // triggers a full (debounced) recompute rather than patching a single row.
+  useEffect(() => {
+    const channel = supabase
+      .channel('dashboard-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, () => {
+        clearTimeout(refetchTimer.current)
+        refetchTimer.current = setTimeout(fetchAll, 500)
+      })
+      .subscribe()
+    return () => {
+      clearTimeout(refetchTimer.current)
+      supabase.removeChannel(channel)
+    }
+  }, [session.user.id])
 
   async function fetchAll() {
     const todayStart = startOfDay(new Date()).toISOString()
