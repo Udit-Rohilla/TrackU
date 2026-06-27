@@ -1,12 +1,12 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import {
-  DndContext, DragOverlay, closestCenter,
+  DndContext, DragOverlay, closestCenter, pointerWithin, rectIntersection,
   PointerSensor, TouchSensor, useSensor, useSensors,
-  defaultDropAnimationSideEffects,
+  defaultDropAnimationSideEffects, MeasuringStrategy,
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import clsx from 'clsx'
-import { supabase, withSessionRetry } from '../lib/supabase'
+import { supabase, withSessionRetry, touchTask } from '../lib/supabase'
 import { computeTimeLogged } from '../lib/time'
 import { sendNtfyNotification, getDeadlinePendingTasks, getOverduePendingTasks, getHourlyOverdueTasks, markHourlyOverdueNotified, pruneOverdueTimestamps, getRecurringNotifyTasks, markRecurringHourlyNotified } from '../lib/notifications'
 import KanbanColumn from '../components/board/KanbanColumn'
@@ -70,12 +70,17 @@ export default function BoardPage({ session }) {
   const tasksRef       = useRef(tasks)
   const indicatorRef   = useRef(null)
   const newTagInputRef = useRef(null)
+  const pointerY       = useRef(null)   // live cursor Y during a drag
 
   const isTouchDevice = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   const sensors = useSensors(
-    ...( isTouchDevice ? [] : [
-      useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    ]),
+    ...( isTouchDevice
+      // Press-and-hold to start a drag so a normal swipe still scrolls the list.
+      // A finger is reported through the same pointerCoordinates, so the cursor
+      // tracking + drop precision work identically to desktop.
+      ? [useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } })]
+      : [useSensor(PointerSensor, { activationConstraint: { distance: 8 } })]
+    ),
   )
 
   const dropAnimation = {
@@ -289,6 +294,7 @@ export default function BoardPage({ session }) {
     if (!data) return
     if (tagIds.length > 0) {
       await supabase.from('task_tags').insert(tagIds.map(tag_id => ({ task_id: data.id, tag_id })))
+      touchTask(data.id)  // re-emit so other devices refetch with the tags attached
       const { data: fresh } = await supabase.from('tasks').select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)').eq('id', data.id).single()
       if (fresh) { setTasks(prev => [normalizeTasks([fresh])[0], ...prev]); return }
     }
@@ -390,6 +396,37 @@ export default function BoardPage({ session }) {
 
   const visibleCount = tasksByStatus.not_started.length + tasksByStatus.in_progress.length + tasksByStatus.done.length
 
+  // Prefer the card under the pointer; in a gap/padding, snap to the nearest card
+  // in THAT column; only fall back to the column droppable when it's empty. This
+  // stops closestCenter from picking the whole column (which made drops jump to
+  // the very top or bottom when no card center happened to be closest).
+  const collisionDetectionStrategy = useCallback((args) => {
+    if (args.pointerCoordinates) pointerY.current = args.pointerCoordinates.y
+    const hits = pointerWithin(args)
+    const pointerHits = hits.length ? hits : rectIntersection(args)
+
+    const taskHit = pointerHits.find(h => !COLUMN_IDS.has(h.id))
+    if (taskHit) return [taskHit]
+
+    const colHit = pointerHits.find(h => COLUMN_IDS.has(h.id))
+    if (colHit) {
+      const inCol = new Set(
+        tasksRef.current
+          .filter(t => colHit.id === 'in_progress'
+            ? (t.status === 'in_progress' || t.status === 'on_hold')
+            : t.status === colHit.id)
+          .map(t => t.id)
+      )
+      const within = args.droppableContainers.filter(c => inCol.has(c.id))
+      if (within.length) {
+        const closest = closestCenter({ ...args, droppableContainers: within })
+        if (closest.length) return closest
+      }
+      return [colHit]
+    }
+    return closestCenter(args)
+  }, [])
+
   function handleDragStart({ active }) {
     setActiveTask(tasks.find(t => t.id === active.id) ?? null)
   }
@@ -399,12 +436,22 @@ export default function BoardPage({ session }) {
     indicatorRef.current = val
   }
 
-  function handleDragOver({ active, over }) {
-    if (!over) { setIndicator(null); return }
+  // Runs on every pointer move during a drag (onDragMove fires continuously,
+  // unlike onDragOver which only fires when the hovered card changes). We compute
+  // the insertion point from the live cursor Y and only re-render when it actually
+  // changes — so the line tracks the cursor without spamming renders.
+  function handleDragMove({ active, over }) {
+    const same = (a, b) => a === b ||
+      (!!a && !!b && a.colId === b.colId && a.beforeId === b.beforeId && !!a.atEnd === !!b.atEnd)
+    const apply = val => { if (!same(val, indicatorRef.current)) setIndicator(val) }
+
+    if (!over) { apply(null); return }
 
     const activeRect = active.rect.current.translated
     const overRect   = over.rect
-    const activeMidY = activeRect ? activeRect.top + activeRect.height / 2 : null
+    // Follow the cursor, not the dragged card's body, so the drop line sits exactly
+    // where the pointer is. Fall back to the card center if the pointer is unknown.
+    const refY = pointerY.current ?? (activeRect ? activeRect.top + activeRect.height / 2 : null)
 
     if (COLUMN_IDS.has(over.id)) {
       const colId = over.id
@@ -414,14 +461,11 @@ export default function BoardPage({ session }) {
           : t.status === colId) && t.id !== active.id)
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
 
-      if (colTasks.length > 0 && activeMidY !== null && overRect) {
+      if (colTasks.length > 0 && refY !== null && overRect) {
         const colMidY = overRect.top + overRect.height / 2
-        if (activeMidY < colMidY) {
-          setIndicator({ colId, beforeId: colTasks[0].id })
-          return
-        }
+        if (refY < colMidY) { apply({ colId, beforeId: colTasks[0].id }); return }
       }
-      setIndicator({ colId, atEnd: true })
+      apply({ colId, atEnd: true })
       return
     }
 
@@ -429,11 +473,11 @@ export default function BoardPage({ session }) {
     if (!overTask) return
 
     const colId = overTask.status === 'on_hold' ? 'in_progress' : overTask.status
-    if (!activeRect || !overRect) return
+    if (!overRect || refY === null) return
 
-    const before = activeMidY < (overRect.top + overRect.height / 2)
+    const before = refY < (overRect.top + overRect.height / 2)
     if (before) {
-      setIndicator({ colId, beforeId: over.id })
+      apply({ colId, beforeId: over.id })
     } else {
       const col = tasks
         .filter(t => colId === 'in_progress'
@@ -442,9 +486,9 @@ export default function BoardPage({ session }) {
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       const next = col[col.findIndex(t => t.id === over.id) + 1]
       if (next && next.id !== active.id) {
-        setIndicator({ colId, beforeId: next.id })
+        apply({ colId, beforeId: next.id })
       } else {
-        setIndicator({ colId, atEnd: true })
+        apply({ colId, atEnd: true })
       }
     }
   }
@@ -726,9 +770,11 @@ export default function BoardPage({ session }) {
       {/* Kanban columns */}
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCenter}
+        collisionDetection={collisionDetectionStrategy}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
         onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
+        onDragMove={handleDragMove}
+        onDragOver={handleDragMove}
         onDragEnd={handleDragEnd}
         onDragCancel={() => { setActiveTask(null); setIndicator(null) }}
       >
@@ -740,7 +786,7 @@ export default function BoardPage({ session }) {
           {COLUMNS.map(col => (
             <div
               key={col.id}
-              className="w-screen shrink-0 snap-start overflow-y-auto px-4 py-4 h-full md:w-auto md:h-auto md:shrink md:snap-align-none md:overflow-visible md:p-0"
+              className="w-screen shrink-0 snap-start overflow-y-auto px-4 py-4 h-full md:flex-1 md:min-w-0 md:h-auto md:snap-align-none md:overflow-visible md:p-0"
             >
               <KanbanColumn
                 id={col.id}

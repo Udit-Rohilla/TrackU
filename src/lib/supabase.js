@@ -30,3 +30,11 @@ export async function withSessionRetry(run) {
   }
   return res
 }
+
+// Bump a task's updated_at. Tags (task_tags) and subtasks live in separate tables
+// and don't emit a tasks realtime event, so after changing them we touch the
+// parent task to trigger the existing tasks UPDATE subscription on other devices,
+// which refetches the joined row (tags + subtask counts included).
+export async function touchTask(taskId) {
+  await withSessionRetry(() => supabase.from('tasks').update({ updated_at: new Date().toISOString() }).eq('id', taskId))
+}

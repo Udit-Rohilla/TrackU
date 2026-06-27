@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import clsx from 'clsx'
-import { supabase } from '../../lib/supabase'
+import { supabase, touchTask } from '../../lib/supabase'
 
 const PRIORITIES = ['urgent', 'high', 'medium', 'low']
 const PRIORITY_CONFIG = {
@@ -233,6 +233,7 @@ export default function InspectorPanel({ task, allTags, onClose, onTaskUpdate, o
     }
     setSelectedTagIds(next)
     onTaskUpdate({ ...task, tags: allTags.filter(t => next.has(t.id)) })
+    touchTask(task.id)
   }
 
   async function addSubtask() {
@@ -242,18 +243,20 @@ export default function InspectorPanel({ task, allTags, onClose, onTaskUpdate, o
       .from('subtasks')
       .insert({ task_id: task.id, user_id: task.user_id, title, position: subtasks.length })
       .select().single()
-    if (data) { setSubtasks(p => [...p, data]); setNewSubtask('') }
+    if (data) { setSubtasks(p => [...p, data]); setNewSubtask(''); touchTask(task.id) }
   }
 
   async function toggleSubtask(sub) {
     const is_done = !sub.is_done
     await supabase.from('subtasks').update({ is_done }).eq('id', sub.id)
     setSubtasks(p => p.map(s => s.id === sub.id ? { ...s, is_done } : s))
+    touchTask(task.id)
   }
 
   async function deleteSubtask(id) {
     await supabase.from('subtasks').delete().eq('id', id)
     setSubtasks(p => p.filter(s => s.id !== id))
+    touchTask(task.id)
   }
 
   function startEditSubtask(sub) {
