@@ -93,6 +93,19 @@ export default function BoardPage({ session }) {
   useEffect(() => {
     const channel = supabase
       .channel('tasks-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
+        const { data } = await supabase
+          .from('tasks')
+          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
+          .eq('id', payload.new.id)
+          .single()
+        if (!data || data.archived) return
+        const [normalized] = normalizeTasks([data])
+        setTasks(prev => prev.some(t => t.id === normalized.id)
+          ? prev.map(t => t.id === normalized.id ? normalized : t)
+          : [normalized, ...prev]
+        )
+      })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
         const { data } = await supabase
           .from('tasks')
@@ -116,7 +129,7 @@ export default function BoardPage({ session }) {
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
-  }, [])
+  }, [session.user.id])
 
   useEffect(() => {
     const id = setInterval(() => {

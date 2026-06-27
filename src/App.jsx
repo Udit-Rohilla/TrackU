@@ -14,7 +14,19 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
     })
-    return () => subscription.unsubscribe()
+
+    // A home-screen PWA suspends its auto-refresh timer while backgrounded, so the
+    // token can be stale the instant it resumes. Refresh on foreground so the first
+    // write after resuming (e.g. marking a task done) goes out with a valid token.
+    function onVisible() {
+      if (document.visibilityState === 'visible') supabase.auth.getSession()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      subscription.unsubscribe()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 
   if (session === undefined) return (

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { format, isToday, isBefore, startOfDay, endOfDay } from 'date-fns'
 import clsx from 'clsx'
-import { supabase } from '../lib/supabase'
+import { supabase, recoverSession } from '../lib/supabase'
 import { computeTimeLogged } from '../lib/time'
 import { TaskCardDisplay } from '../components/board/TaskCard'
 import TaskModal from '../components/tasks/TaskModal'
@@ -95,6 +95,16 @@ export default function TodayPage({ session }) {
   useEffect(() => {
     const channel = supabase
       .channel('today-tasks-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
+        const { data } = await supabase
+          .from('tasks')
+          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
+          .eq('id', payload.new.id)
+          .single()
+        if (!data || data.archived || data.status === 'done') return
+        const [normalized] = normalizeTasks([data])
+        setTasks(prev => prev.some(t => t.id === normalized.id) ? prev.map(t => t.id === normalized.id ? normalized : t) : [...prev, normalized])
+      })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
         const { data } = await supabase
           .from('tasks')
@@ -106,14 +116,10 @@ export default function TodayPage({ session }) {
           return
         }
         const [normalized] = normalizeTasks([data])
-        // done tasks don't belong on Today page
         if (normalized.status === 'done') {
           setTasks(prev => prev.filter(t => t.id !== normalized.id))
         } else {
-          setTasks(prev => prev.some(t => t.id === normalized.id)
-            ? prev.map(t => t.id === normalized.id ? normalized : t)
-            : prev
-          )
+          setTasks(prev => prev.some(t => t.id === normalized.id) ? prev.map(t => t.id === normalized.id ? normalized : t) : prev)
         }
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
@@ -122,7 +128,7 @@ export default function TodayPage({ session }) {
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
-  }, [])
+  }, [session.user.id])
 
   async function fetchData() {
     const [{ data: taskData }, { data: tagData }] = await Promise.all([
@@ -145,11 +151,14 @@ export default function TodayPage({ session }) {
     const colTasks = tasks.filter(t => t.status === 'not_started')
     const minPos   = colTasks.length ? Math.min(...colTasks.map(t => t.position ?? 0)) : 0
     const position = minPos - 1000
-    const { data } = await supabase
-      .from('tasks')
-      .insert({ user_id: session.user.id, title, status: 'not_started', position, deadline: endOfDay(new Date()).toISOString() })
-      .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-      .single()
+    const payload = { user_id: session.user.id, title, status: 'not_started', position, deadline: endOfDay(new Date()).toISOString() }
+    const sel = '*, task_tags(tags(id, name, color)), subtasks(id, is_done)'
+    let { data, error } = await supabase.from('tasks').insert(payload).select(sel).single()
+    if (error) {
+      // Likely an expired token after the PWA resumed — refresh and retry once.
+      await recoverSession()
+      ;({ data, error } = await supabase.from('tasks').insert(payload).select(sel).single())
+    }
     if (data) setTasks(prev => [normalizeTasks([data])[0], ...prev])
     setNewTitle('')
     setAddingTask(false)

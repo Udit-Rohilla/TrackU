@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import clsx from 'clsx'
-import { supabase } from '../../lib/supabase'
+import { supabase, recoverSession } from '../../lib/supabase'
 import {
   DndContext, PointerSensor, TouchSensor,
   useSensor, useSensors, closestCenter,
@@ -218,11 +218,17 @@ const [selectedTagIds, setSelectedTagIds] = useState(
 
   async function persist(updates) {
     setSaving(true)
-    const { data, error } = await supabase
-      .from('tasks').update(updates).eq('id', task.id)
-      .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)').single()
+    const sel = '*, task_tags(tags(id, name, color)), subtasks(id, is_done)'
+    let { data, error } = await supabase
+      .from('tasks').update(updates).eq('id', task.id).select(sel).single()
+    if (error) {
+      // Likely an expired token after the PWA resumed — refresh and retry once.
+      await recoverSession()
+      ;({ data, error } = await supabase
+        .from('tasks').update(updates).eq('id', task.id).select(sel).single())
+    }
     setSaving(false)
-    if (error) console.error('persist failed:', error.message, updates)
+    if (error) { console.error('persist failed:', error.message, updates); return }
     if (data) onTaskUpdate(data)
   }
 
@@ -248,7 +254,25 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     }
     if (field === 'is_recurring') {
       if (value) {
-        persist({ is_recurring: true })
+        const updates = { is_recurring: true }
+        if (!task.recurrence_type) {
+          updates.recurrence_type = 'daily'
+          updates.recurrence_config = {}
+        }
+        // Auto-set the reminder to the current time so the task starts notifying
+        // right away; the user can still change it via the time picker.
+        if (task.recurring_reminder_minutes == null) {
+          const now = new Date()
+          updates.recurring_reminder_minutes = now.getHours() * 60 + now.getMinutes()
+        }
+        setForm(prev => ({
+          ...prev,
+          is_recurring: true,
+          recurrence_type: task.recurrence_type || updates.recurrence_type || prev.recurrence_type,
+          recurring_reminder_minutes:
+            task.recurring_reminder_minutes ?? updates.recurring_reminder_minutes ?? prev.recurring_reminder_minutes,
+        }))
+        persist(updates)
       } else {
         // Clear reminder time when turning recurring off
         setForm(prev => ({ ...prev, is_recurring: false, recurring_reminder_minutes: null }))

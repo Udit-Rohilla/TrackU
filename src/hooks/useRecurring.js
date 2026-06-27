@@ -110,7 +110,48 @@ export function useRecurring(session) {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => { fetchTasks() }, [])
+  useEffect(() => { fetchTasks() }, [session.user.id])
+
+  useEffect(() => {
+    if (!session?.user?.id) return
+
+    const channel = supabase
+      .channel('recurring-tasks-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
+        const { data } = await supabase
+          .from('tasks')
+          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
+          .eq('id', payload.new.id)
+          .single()
+        if (!data) return
+        if (data.archived || !data.is_recurring) {
+          setTasks(prev => prev.filter(t => t.id !== data.id))
+          return
+        }
+        const [normalized] = normalizeRecurring([data])
+        setTasks(prev => prev.some(t => t.id === normalized.id) ? prev.map(t => t.id === normalized.id ? normalized : t) : [...prev, normalized])
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
+        const { data } = await supabase
+          .from('tasks')
+          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
+          .eq('id', payload.new.id)
+          .single()
+        if (!data) return
+        if (data.archived || !data.is_recurring) {
+          setTasks(prev => prev.filter(t => t.id !== data.id))
+          return
+        }
+        const [normalized] = normalizeRecurring([data])
+        setTasks(prev => prev.some(t => t.id === normalized.id) ? prev.map(t => t.id === normalized.id ? normalized : t) : [...prev, normalized])
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
+        setTasks(prev => prev.filter(t => t.id !== payload.old.id))
+      })
+      .subscribe()
+
+    return () => { supabase.removeChannel(channel) }
+  }, [session.user.id])
 
   async function fetchTasks() {
     const { data } = await supabase

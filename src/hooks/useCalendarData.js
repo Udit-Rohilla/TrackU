@@ -90,7 +90,40 @@ export function useCalendarData(session) {
   const [allTags, setAllTags] = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => { fetchAll() }, [])
+  useEffect(() => { fetchAll() }, [session.user.id])
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('calendar-tasks-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
+        const task = payload.new
+        if (!task || task.archived) return
+        const [normalized] = normalizeTasks([task])
+        setTasks(prev => prev.some(t => t.id === normalized.id)
+          ? prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t)
+          : [...prev, normalized]
+        )
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
+        const task = payload.new
+        if (!task) return
+        if (task.archived) {
+          setTasks(prev => prev.filter(t => t.id !== task.id))
+          return
+        }
+        const [normalized] = normalizeTasks([task])
+        setTasks(prev => prev.some(t => t.id === normalized.id)
+          ? prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t)
+          : [...prev, normalized]
+        )
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
+        setTasks(prev => prev.filter(t => t.id !== payload.old.id))
+      })
+      .subscribe()
+
+    return () => { supabase.removeChannel(channel) }
+  }, [session.user.id])
 
   async function fetchAll() {
     const [{ data: taskData }, { data: tagData }, { data: histData }] = await Promise.all([
