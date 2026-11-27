@@ -122,21 +122,21 @@ export default function RecurringPage({ session }) {
     <div className="flex flex-col h-full overflow-hidden">
 
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 px-4 md:px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
+        <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
           <h1 className="text-title text-gray-900 dark:text-white">Recurring</h1>
-          <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium">
+          <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium whitespace-nowrap tabular-nums">
             {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
           </span>
         </div>
-        <div className="flex items-center gap-2.5">
-          <div className="relative">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="relative min-w-0">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">⌕</span>
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search…"
-              className="pl-7 pr-8 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-40 md:transition-[width] md:focus:w-52"
+              className={`pl-7 ${searchQuery ? 'pr-8' : 'pr-2.5'} py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-[6.5rem] focus:w-36 transition-[width] md:w-40 md:focus:w-52`}
             />
             {searchQuery && (
               <button
@@ -148,7 +148,7 @@ export default function RecurringPage({ session }) {
           <button
             onClick={() => setAddingToColumn('daily')}
             className="btn-primary whitespace-nowrap"
-          >+ New Task</button>
+          ><span className="md:hidden">+ New</span><span className="hidden md:inline">+ New Task</span></button>
         </div>
       </div>
 

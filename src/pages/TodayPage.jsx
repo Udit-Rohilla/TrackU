@@ -321,7 +321,7 @@ export default function TodayPage({ session }) {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search…"
-              className="pl-7 pr-8 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 w-24 focus:w-32 transition-[width] md:w-40 md:focus:w-52"
+              className={`pl-7 ${searchQuery ? 'pr-8' : 'pr-2.5'} py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 w-[6.5rem] focus:w-36 transition-[width] md:w-40 md:focus:w-52`}
             />
             {searchQuery && (
               <button onClick={() => setSearchQuery('')} className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search">✕</button>

@@ -110,7 +110,7 @@ body {
 
 /* Neutral backdrop the sidebar + main panels float on */
 body {
-  @apply bg-gray-100 dark:bg-black;
+  @apply bg-white dark:bg-gray-950 md:bg-gray-100 md:dark:bg-black;
 }
 
 /* ── Press feedback ─────────────────────────────────────────────────────────

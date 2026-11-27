@@ -73,8 +73,8 @@ export default function KanbanColumn({
 
   return (
     <div className="flex flex-col w-full md:self-start">
-      {/* Header — sticky on mobile so status label stays visible while scrolling */}
-      <div className="sticky top-0 z-10 glass md:bg-transparent md:backdrop-blur-none md:static flex items-center gap-2 py-2 md:py-0 mb-2 md:mb-3 px-1">
+      {/* Header — desktop only; on phones the segmented switcher shows the column + count */}
+      <div className="hidden md:flex items-center gap-2 mb-3 px-1">
         <span className={clsx('w-2 h-2 rounded-full shrink-0', meta.dot)} />
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
         <span className="text-xs text-gray-400 dark:text-gray-600 font-medium tabular-nums">{tasks.length}</span>

@@ -639,7 +639,7 @@ export default function BoardPage({ session }) {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search…"
-              className="pl-7 pr-8 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-24 focus:w-32 transition-[width] md:w-36 md:focus:w-48"
+              className={`pl-7 ${searchQuery ? 'pr-8' : 'pr-2.5'} py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-[6.5rem] focus:w-36 transition-[width] md:w-36 md:focus:w-48`}
             />
             {searchQuery && (
               <button onClick={() => setSearchQuery('')} className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search">✕</button>
@@ -789,7 +789,7 @@ export default function BoardPage({ session }) {
           {COLUMNS.map(col => (
             <div
               key={col.id}
-              className="w-screen shrink-0 snap-start overflow-y-auto px-4 py-4 h-full md:flex-1 md:min-w-0 md:h-auto md:snap-align-none md:overflow-visible md:p-0"
+              className="basis-full shrink-0 grow-0 min-w-0 snap-start snap-always overflow-y-auto px-4 py-4 h-full md:basis-0 md:grow md:min-w-0 md:h-auto md:snap-align-none md:overflow-visible md:p-0"
             >
               <KanbanColumn
                 id={col.id}
