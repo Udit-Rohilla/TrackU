@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, NavLink, useLocation } from 'react-router-dom'
 import {
-  LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search,
+  LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
 } from 'lucide-react'
 import BoardPage from './BoardPage'
 import RecurringPage from './RecurringPage'
@@ -9,6 +9,8 @@ import TodayPage from './TodayPage'
 import DashboardPage from './DashboardPage'
 import CalendarPage from './CalendarPage'
 import SettingsPage from './SettingsPage'
+// Notes (and the Tiptap editor) load only when you open Notes.
+const NotesPage = lazy(() => import('./NotesPage'))
 import CommandPalette from '../components/CommandPalette'
 import Pressable from '../components/ui/Pressable'
 import * as m from 'motion/react-m'
@@ -24,6 +26,7 @@ const NAV_GROUPS = [
       { to: '/',          label: 'Board',    icon: LayoutGrid   },
       { to: '/today',     label: 'Today',    icon: Sun          },
       { to: '/calendar',  label: 'Calendar', icon: CalendarDays },
+      { to: '/notes',     label: 'Notes',    icon: NotebookPen  },
     ],
   },
   {
@@ -168,6 +171,11 @@ export default function AppShell({ session }) {
             <Route path="/dashboard" element={<DashboardPage session={session} />} />
             <Route path="/calendar" element={<CalendarPage session={session} />} />
             <Route path="/settings" element={<SettingsPage session={session} />} />
+            <Route path="/notes" element={
+              <Suspense fallback={<div className="flex-1 flex items-center justify-center text-meta text-gray-400">Loading…</div>}>
+                <NotesPage session={session} />
+              </Suspense>
+            } />
           </Routes>
           </m.div>
       </main>

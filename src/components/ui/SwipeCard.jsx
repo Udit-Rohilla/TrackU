@@ -37,6 +37,7 @@ export default function SwipeCard({
   const greenRef = useRef(null)
   const redRef = useRef(null)
   const iconRef = useRef(null)
+  const delRef = useRef(null)
   const x = useMotionValue(0)
   const scale = useMotionValue(1)
   const [menuAt, setMenuAt] = useState(null)
@@ -49,6 +50,7 @@ export default function SwipeCard({
   useEffect(() => x.on('change', v => {
     if (greenRef.current) greenRef.current.style.opacity = v > 0 ? '1' : '0'
     if (redRef.current) redRef.current.style.opacity = v < 0 ? '1' : '0'
+    if (delRef.current) delRef.current.style.opacity = v < 0 ? '1' : '0'   // see-through rows: hide the label at rest
     if (iconRef.current) iconRef.current.style.transform = `scale(${v >= COMMIT_R ? 1.15 : 0.8 + Math.min(v / COMMIT_R, 1) * 0.2})`
   }), [x])
 
@@ -189,12 +191,13 @@ export default function SwipeCard({
       {onDelete && (
         <button
           data-swipe-delete
+          ref={delRef}
           type="button"
           tabIndex={revealed ? 0 : -1}
           aria-hidden={!revealed}
           onClick={e => { e.stopPropagation(); setRevealed(false); animate(x, -(rootRef.current?.offsetWidth || 320), { duration: 0.18, ease: 'easeIn' }).then(() => { onDelete(); x.set(0) }) }}
           className="absolute right-0 top-0 bottom-0 text-white text-sm font-semibold"
-          style={{ width: REVEAL, pointerEvents: revealed ? 'auto' : 'none' }}
+          style={{ width: REVEAL, pointerEvents: revealed ? 'auto' : 'none', opacity: 0 }}
         >Delete</button>
       )}
       <m.div data-swipe-card style={{ x, scale }} className="relative">

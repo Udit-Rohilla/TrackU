@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import {
   Search, LayoutGrid, Sun, CalendarDays, Repeat2, BarChart2, Settings,
-  Plus, Moon, Circle, CheckCircle2, CornerDownLeft,
+  Plus, Moon, Circle, CheckCircle2, CornerDownLeft, NotebookPen, FilePlus2,
 } from 'lucide-react'
 import * as m from 'motion/react-m'
 import { supabase } from '../lib/supabase'
@@ -14,6 +14,7 @@ const PAGES = [
   { id: 'nav-board',     label: 'Board',     to: '/',          icon: LayoutGrid   },
   { id: 'nav-today',     label: 'Today',     to: '/today',     icon: Sun          },
   { id: 'nav-calendar',  label: 'Calendar',  to: '/calendar',  icon: CalendarDays },
+  { id: 'nav-notes',     label: 'Notes',     to: '/notes',     icon: NotebookPen  },
   { id: 'nav-recurring', label: 'Recurring', to: '/recurring', icon: Repeat2      },
   { id: 'nav-dashboard', label: 'Dashboard', to: '/dashboard', icon: BarChart2    },
   { id: 'nav-settings',  label: 'Settings',  to: '/settings',  icon: Settings     },
@@ -60,10 +61,13 @@ export default function CommandPalette({ session, onClose }) {
 
     const actions = [
       { id: 'act-new', label: 'New task', hint: 'Board', icon: Plus, run: () => navigate('/?add=1') },
+      { id: 'act-note', label: 'New note', hint: 'Notes', icon: FilePlus2, run: () => navigate('/notes?new=1') },
       { id: 'act-theme', label: dark ? 'Switch to light mode' : 'Switch to dark mode', icon: dark ? Sun : Moon, run: () => applyTheme(dark ? 'light' : 'dark') },
     ].filter(a => match(a.label))
 
     const out = []
+    // An exact-ish action match ("new note") beats "Create task “new note”".
+    if (q && actions.length) actions.forEach(a => out.push({ group: 'Actions', ...a }))
     if (q) {
       out.push({ group: 'Create', id: 'create', label: `Create task “${query.trim()}”`, icon: Plus,
         run: () => navigate('/?new=' + encodeURIComponent(query.trim())) })
@@ -76,7 +80,7 @@ export default function CommandPalette({ session, onClose }) {
     PAGES.filter(p => match(p.label)).forEach(p => out.push({
       group: 'Go to', id: p.id, label: p.label, icon: p.icon, run: () => navigate(p.to),
     }))
-    actions.forEach(a => out.push({ group: 'Actions', ...a }))
+    if (!q) actions.forEach(a => out.push({ group: 'Actions', ...a }))
     return out
   }, [query, tasks, navigate])
 
