@@ -29,13 +29,13 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
     if (status === 'overdue') return { label: '! Overdue', cls: 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400' }
     if (status === 'due_today') return { label: 'Due Today', cls: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400' }
     if (status === 'due_tomorrow') return { label: 'Due Tomorrow', cls: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400' }
-    if (task.streak_count > 0) return { label: `🔥 ${task.streak_count} Day Streak`, cls: 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' }
+    if (task.streak_count > 0) return { label: `🔥 ${task.streak_count} ${({ daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' })[task.recurrence_type] || 'day'} streak`, cls: 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400' }
     return null
   })()
 
   return (
     <div
-      className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-4 shadow-sm"
+      className="card p-4"
       style={task.color ? { borderLeftColor: task.color, borderLeftWidth: 3 } : undefined}
     >
       {/* Badge */}
@@ -49,7 +49,7 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
 
       {/* Title */}
       <button onClick={() => onCardClick(task)} className="text-left w-full mb-1">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white leading-snug break-words hover:text-purple-600 dark:hover:text-purple-400 transition-colors duration-150">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white leading-snug break-words hover:text-accent-600 dark:hover:text-accent-400 transition-colors duration-150">
           {task.title}
         </h3>
       </button>
@@ -102,13 +102,13 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
                 if (e.key === 'Escape') { setShowNote(false); setNote('') }
                 if (e.key === 'Enter' && e.metaKey) handleConfirm()
               }}
-              className="w-full text-sm bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-purple-400 resize-none placeholder-gray-300 dark:placeholder-gray-600 transition-colors duration-150"
+              className="w-full text-sm bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-accent-400 resize-none placeholder-gray-300 dark:placeholder-gray-600 transition-colors duration-150"
             />
             <div className="flex gap-2 mt-2">
               <button
                 onClick={handleConfirm}
                 disabled={confirming}
-                className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-medium transition-all duration-150 active:scale-95 disabled:opacity-50"
+                className="text-xs px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-700 text-white font-medium transition-all duration-150 active:scale-95 disabled:opacity-50"
               >
                 {confirming ? 'Saving…' : 'Confirm'}
               </button>
@@ -134,9 +134,9 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
             onClick={() => canMarkDone && setShowNote(true)}
             disabled={!canMarkDone}
             className={clsx(
-              'w-full text-xs py-2 rounded-lg font-medium transition-all duration-150',
+              'w-full text-sm min-h-[44px] rounded-lg font-medium transition-[transform,background-color] duration-150',
               canMarkDone
-                ? 'bg-purple-600 hover:bg-purple-700 text-white active:scale-95'
+                ? 'bg-accent-600 hover:bg-accent-700 text-white active:scale-95'
                 : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500 cursor-default',
             )}
           >

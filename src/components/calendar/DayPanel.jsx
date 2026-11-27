@@ -5,7 +5,7 @@ import { getDayData } from '../../hooks/useCalendarData'
 const SECTION_CONFIG = {
   completed: { label: 'Completed', icon: '✓', color: 'text-green-600 dark:text-green-400', border: 'border-l-green-500' },
   overdue:   { label: 'Overdue',   icon: '!', color: 'text-red-600 dark:text-red-400',     border: 'border-l-red-500' },
-  deadline:  { label: 'Due',       icon: '◷', color: 'text-purple-600 dark:text-purple-400', border: 'border-l-purple-500' },
+  deadline:  { label: 'Due',       icon: '◷', color: 'text-accent-600 dark:text-accent-400', border: 'border-l-accent-500' },
   recurring: { label: 'Recurring', icon: '↺', color: 'text-amber-600 dark:text-amber-400', border: 'border-l-amber-400' },
 }
 

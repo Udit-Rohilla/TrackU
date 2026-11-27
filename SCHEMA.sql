@@ -269,3 +269,15 @@ ALTER PUBLICATION supabase_realtime ADD TABLE recurring_history;
 
 -- Added: recurring reminder time (minutes since midnight)
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS recurring_reminder_minutes INTEGER;
+
+-- Added 2026-11-27 (phase 1): completed_at + trigger, last_due_at.
+-- See migrations/2026-11-27-phase1.sql for the full, re-runnable script.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_due_at DATE;
+
+-- Added 27 Nov 2026 (phase 3 — server reminders, see migrations/2026-11-27-phase3-reminders.sql)
+ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata';
+-- notification_log: one row per hourly reminder sent by the send-reminders Edge
+-- Function (UNIQUE task_id, kind, slot) so nothing is sent twice. Service role only.
+-- private.tracku_cron + tracku_check_cron_secret(): the cron job's shared secret.
+-- cron job 'tracku-reminders' calls the function every minute via pg_net.

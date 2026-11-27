@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import clsx from 'clsx'
-import { supabase, recoverSession, touchTask } from '../../lib/supabase'
+import { supabase, recoverSession, touchTask, withSessionRetry } from '../../lib/supabase'
+import { useToast } from '../ui/toastContext'
+import { defaultRecurrenceConfig } from '../../lib/recurrence'
 import {
   DndContext, PointerSensor, TouchSensor,
   useSensor, useSensors, closestCenter,
@@ -40,6 +42,7 @@ function toLocalInput(iso) {
 }
 
 export default function TaskModal({ task, allTags, onClose, onTaskUpdate, onArchive }) {
+  const toast = useToast()
   const [form, setForm] = useState({
     title:                      task.title || '',
     status:                     task.status || 'not_started',
@@ -70,7 +73,15 @@ const [selectedTagIds, setSelectedTagIds] = useState(
   const backdropRef   = useRef(null)
   useEffect(() => { onCloseRef.current = onClose }, [onClose])
 
+  // Blur the focused field first: title/description save on blur, and closing by
+  // Esc / swipe / ✕ on iPhone otherwise unmounts without a blur → edit lost.
+  function flushFocusedField() {
+    const el = document.activeElement
+    if (el && panelRef.current?.contains(el) && typeof el.blur === 'function') el.blur()
+  }
+
   function closeWithAnimation() {
+    flushFocusedField()
     const panel = panelRef.current
     if (!panel) { onClose(); return }
     panel.style.animation = 'none'
@@ -86,7 +97,15 @@ const [selectedTagIds, setSelectedTagIds] = useState(
 
   useEffect(() => {
     fetchSubtasks()
-    const onKey = e => { if (e.key === 'Escape') closeWithAnimation() }
+    const onKey = e => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return   // a field already handled its own Esc
+      // First Esc leaves the field you're typing in; the next one closes the sheet.
+      if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable="true"]')) {
+        e.target.blur()
+        return
+      }
+      closeWithAnimation()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
@@ -157,6 +176,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
       const backdrop = backdropRef.current
       // Close if dragged past 25% OR flicked fast (> 0.5 px/ms)
       if (deltaY > panel.offsetHeight * 0.25 || velocity > 0.5) {
+        flushFocusedField()
         panel.style.transition = 'transform 0.26s cubic-bezier(0.4, 0, 1, 1)'
         panel.style.transform  = 'translateY(110%)'
         if (backdrop) {
@@ -174,7 +194,8 @@ const [selectedTagIds, setSelectedTagIds] = useState(
         }
         setTimeout(() => {
           panel.style.transition = ''
-          panel.style.animation  = ''
+          // Leave animation off: restoring it would replay the slide-up keyframe
+          // and the sheet would flash off-screen and slide in again.
           if (backdrop) backdrop.style.transition = ''
         }, 420)
       }
@@ -216,7 +237,34 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     setSubtasks(data || [])
   }
 
-  async function persist(updates) {
+  // Newest full task row we know of (prop, or a save's result) — used when the
+  // modal reports tag changes so other fields are never rolled back to stale values.
+  const latestTask = useRef(task)
+  useEffect(() => { latestTask.current = task }, [task])
+
+  // Latest known timer/status state. The `task` prop only refreshes after a save
+  // returns, so two quick status changes would otherwise read stale values
+  // (e.g. leave a timer running on a Done task).
+  const live = useRef({
+    status: task.status,
+    timer_started_at: task.timer_started_at,
+    time_spent_seconds: task.time_spent_seconds || 0,
+  })
+  // Saves run one after another so a slow first save can't land after a later one.
+  const saveChain = useRef(Promise.resolve())
+
+  // Resolves to true when the save landed. A failure (or even a thrown error)
+  // never blocks the saves queued after it.
+  function persist(updates) {
+    // Editing the schedule starts it fresh — the old "completed occurrence"
+    // belongs to the old schedule.
+    if ('recurrence_type' in updates || 'recurrence_config' in updates) updates = { ...updates, last_due_at: null }
+    const run = saveChain.current.catch(() => {}).then(() => doPersist(updates))
+    saveChain.current = run.catch(() => {})
+    return run.catch(err => { console.error('persist threw:', err); return false })
+  }
+
+  async function doPersist(updates) {
     setSaving(true)
     const sel = '*, task_tags(tags(id, name, color)), subtasks(id, is_done)'
     let { data, error } = await supabase
@@ -228,27 +276,64 @@ const [selectedTagIds, setSelectedTagIds] = useState(
         .from('tasks').update(updates).eq('id', task.id).select(sel).single())
     }
     setSaving(false)
-    if (error) { console.error('persist failed:', error.message, updates); return }
-    if (data) onTaskUpdate(data)
+    if (error) {
+      console.error('persist failed:', error.message, updates)
+      toast("Couldn't save that change — check your connection", { tone: 'error' })
+      return false
+    }
+    if (data) {
+      // This row's task_tags may predate a tag toggle that's still saving; the
+      // chips are authoritative while the modal is open.
+      data = { ...data, task_tags: tagsPayload(selectedRef.current) }
+      latestTask.current = data
+      live.current = {
+        status: data.status,
+        timer_started_at: data.timer_started_at,
+        time_spent_seconds: data.time_spent_seconds || 0,
+      }
+      onTaskUpdate(data)
+    }
+    return true
   }
+
+  // Follow changes made elsewhere (another device stopping the timer, the board
+  // moving the card) so the next status change here starts from the truth.
+  useEffect(() => {
+    live.current = {
+      status: task.status,
+      timer_started_at: task.timer_started_at,
+      time_spent_seconds: task.time_spent_seconds || 0,
+    }
+  }, [task.status, task.timer_started_at, task.time_spent_seconds])
 
   function handleFieldChange(field, value) {
     setForm(prev => ({ ...prev, [field]: value }))
     if (field === 'status') {
-      const wasInProgress = task.status === 'in_progress'
+      const cur = live.current
+      if (cur.status === value) return
+      // If the save fails, put `live` back so we never log time for a timer
+      // the database never had.
+      const restore = ok => { if (!ok) { live.current = cur; setForm(p => ({ ...p, status: cur.status })) } return ok }
+      const wasInProgress = cur.status === 'in_progress'
       const nowInProgress = value === 'in_progress'
       const now = new Date()
       if (!wasInProgress && nowInProgress) {
-        persist({ status: value, timer_started_at: now.toISOString() })
-      } else if (wasInProgress && !nowInProgress && task.timer_started_at) {
-        const secs = Math.max(0, Math.floor((now - new Date(task.timer_started_at)) / 1000))
-        persist({ status: value, timer_started_at: null, time_spent_seconds: (task.time_spent_seconds || 0) + secs })
-        supabase.from('time_logs').insert({
-          task_id: task.id, user_id: task.user_id,
-          started_at: task.timer_started_at, ended_at: now.toISOString(), duration_seconds: secs,
-        })
+        live.current = { ...cur, status: value, timer_started_at: now.toISOString() }
+        persist({ status: value, timer_started_at: live.current.timer_started_at }).then(restore)
+      } else if (wasInProgress && !nowInProgress && cur.timer_started_at) {
+        const secs = Math.max(0, Math.floor((now - new Date(cur.timer_started_at)) / 1000))
+        const startedAt = cur.timer_started_at
+        live.current = { status: value, timer_started_at: null, time_spent_seconds: cur.time_spent_seconds + secs }
+        persist({ status: value, timer_started_at: null, time_spent_seconds: live.current.time_spent_seconds })
+          .then(restore)
+          .then(ok => ok && withSessionRetry(() => supabase.from('time_logs').insert({
+            task_id: task.id, user_id: task.user_id,
+            started_at: startedAt, ended_at: now.toISOString(), duration_seconds: secs,
+          })))
+          .then(res => { if (res?.error) console.error('time log failed:', res.error.message) })
       } else {
-        persist({ status: value })
+        live.current = { ...cur, status: value }
+        persist({ status: value }).then(restore)
       }
       return
     }
@@ -291,7 +376,8 @@ const [selectedTagIds, setSelectedTagIds] = useState(
 
   function handleDeadlineChange(val) {
     setForm(p => ({ ...p, deadline: val }))
-    persist({ deadline: val ? new Date(val).toISOString() : null, deadline_notified: false })
+    // A new deadline is a fresh start for both alerts (due-soon and overdue).
+    persist({ deadline: val ? new Date(val).toISOString() : null, deadline_notified: false, deadline_overdue_notified: false })
   }
 
   // Converts integer minutes-since-midnight to "HH:MM" for the time input
@@ -312,18 +398,37 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     persist({ recurring_reminder_minutes: mins })
   }
 
-  async function toggleTag(tagId) {
-    const next = new Set(selectedTagIds)
-    if (next.has(tagId)) {
-      next.delete(tagId)
-      await supabase.from('task_tags').delete().eq('task_id', task.id).eq('tag_id', tagId)
-    } else {
-      next.add(tagId)
-      await supabase.from('task_tags').insert({ task_id: task.id, tag_id: tagId })
-    }
+  // Tag chips are the source of truth while the modal is open. Toggles apply
+  // instantly, writes run one after another (so add→remove can't land out of
+  // order), and a failed write rolls back only that one tag.
+  const selectedRef = useRef(selectedTagIds)
+  const tagChain = useRef(Promise.resolve())
+  const tagsPayload = ids => allTags.filter(t => ids.has(t.id)).map(t => ({ tags: t }))
+
+  function applyTags(next) {
+    selectedRef.current = next
     setSelectedTagIds(next)
-    onTaskUpdate({ ...task, tags: allTags.filter(t => next.has(t.id)) })
-    touchTask(task.id)
+    onTaskUpdate({ ...latestTask.current, task_tags: tagsPayload(next) })
+  }
+
+  function toggleTag(tagId) {
+    const removing = selectedRef.current.has(tagId)
+    const next = new Set(selectedRef.current)
+    removing ? next.delete(tagId) : next.add(tagId)
+    applyTags(next)
+    tagChain.current = tagChain.current.catch(() => {}).then(async () => {
+      const { error } = await withSessionRetry(() => removing
+        ? supabase.from('task_tags').delete().eq('task_id', task.id).eq('tag_id', tagId)
+        : supabase.from('task_tags').insert({ task_id: task.id, tag_id: tagId }))
+      if (error && !/duplicate/i.test(error.message)) {
+        const undo = new Set(selectedRef.current)
+        removing ? undo.add(tagId) : undo.delete(tagId)
+        applyTags(undo)
+        toast("Couldn't update tags — check your connection", { tone: 'error' })
+        return
+      }
+      touchTask(task.id)
+    })
   }
 
   async function addSubtask() {
@@ -331,7 +436,8 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     if (!title) return
     const { data } = await supabase
       .from('subtasks')
-      .insert({ task_id: task.id, user_id: task.user_id, title, position: subtasks.length })
+      // max + 1, not length: after a delete, length can collide with an existing position
+      .insert({ task_id: task.id, user_id: task.user_id, title, position: subtasks.reduce((m, s) => Math.max(m, s.position ?? 0), -1) + 1 })
       .select().single()
     if (data) { setSubtasks(p => [...p, data]); setNewSubtask(''); touchTask(task.id) }
   }
@@ -419,7 +525,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                 onBlur={handleTitleBlur}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur() } }}
                 rows={1}
-                className="flex-1 text-xl font-semibold text-gray-900 dark:text-white bg-transparent outline-none border-b-2 border-transparent focus:border-purple-400 pb-0.5 transition-colors resize-none overflow-hidden leading-snug w-full"
+                className="flex-1 text-xl font-semibold text-gray-900 dark:text-white bg-transparent outline-none border-b-2 border-transparent focus:border-accent-400 pb-0.5 transition-colors resize-none overflow-hidden leading-snug w-full"
                 placeholder="Task title"
               />
               <div className="flex items-center gap-2 shrink-0 mt-1">
@@ -457,7 +563,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                             className={clsx(
                               'flex items-center gap-2.5 w-full px-4 py-2.5 text-sm text-left transition-colors',
                               form.status === s.id
-                                ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300'
+                                ? 'bg-accent-50 dark:bg-accent-900/20 text-accent-700 dark:text-accent-300'
                                 : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300',
                             )}
                           >
@@ -499,7 +605,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                           value={minutesToTimeStr(form.recurring_reminder_minutes)}
                           onChange={e => handleReminderTimeChange(e.target.value)}
                           className={clsx(
-                            'flex-1 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-purple-400 transition-colors',
+                            'flex-1 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-accent-400 transition-colors',
                             form.recurring_reminder_minutes != null ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-500',
                           )}
                         />
@@ -521,7 +627,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                           value={form.deadline}
                           onChange={e => handleDeadlineChange(e.target.value)}
                           className={clsx(
-                            'flex-1 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-purple-400 transition-colors',
+                            'flex-1 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-accent-400 transition-colors',
                             form.deadline ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-500',
                           )}
                         />
@@ -556,7 +662,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                     <div className="relative" data-tag-picker>
                       <button
                         onClick={() => setShowTagPicker(p => !p)}
-                        className="text-xs px-2.5 py-1 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500 hover:border-purple-400 dark:hover:border-purple-500 hover:text-purple-500 transition-colors"
+                        className="text-xs px-2.5 py-1 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500 hover:border-accent-400 dark:hover:border-accent-500 hover:text-accent-500 transition-colors"
                       >+ Add Tag</button>
 
                       {showTagPicker && (
@@ -610,7 +716,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                     {subtasks.length > 0 && (
                       <div className="w-20 h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-purple-500 rounded-full transition-all duration-300"
+                          className="h-full bg-accent-500 rounded-full transition-all duration-300"
                           style={{ width: `${(doneSubs / subtasks.length) * 100}%` }}
                         />
                       </div>
@@ -644,10 +750,10 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                         onChange={e => setNewSubtask(e.target.value)}
                         onKeyDown={e => {
                           if (e.key === 'Enter') addSubtask()
-                          if (e.key === 'Escape') setNewSubtask('')
+                          if (e.key === 'Escape') { e.preventDefault(); setNewSubtask('') }
                         }}
                         placeholder="+ Add Subtask"
-                        className="flex-1 text-base md:text-sm bg-transparent outline-none text-purple-600 dark:text-purple-400 placeholder-purple-400 dark:placeholder-purple-600 font-medium"
+                        className="flex-1 text-base md:text-sm bg-transparent outline-none text-accent-600 dark:text-accent-400 placeholder-accent-400 dark:placeholder-accent-600 font-medium"
                       />
                     </div>
                 </div>
@@ -661,7 +767,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                     onBlur={() => { if (form.notes !== task.notes) persist({ notes: form.notes || null }) }}
                     rows={4}
                     placeholder="Add additional details or links here…"
-                    className="w-full text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white outline-none focus:border-purple-400 resize-none placeholder-gray-300 dark:placeholder-gray-600 transition-colors"
+                    className="w-full text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white outline-none focus:border-accent-400 resize-none placeholder-gray-300 dark:placeholder-gray-600 transition-colors"
                   />
                 </div>
 
@@ -673,7 +779,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                       onClick={() => handleFieldChange('is_recurring', !form.is_recurring)}
                       className={clsx(
                         'relative w-9 h-5 rounded-full transition-colors duration-200 shrink-0',
-                        form.is_recurring ? 'bg-purple-600' : 'bg-gray-200 dark:bg-gray-700',
+                        form.is_recurring ? 'bg-accent-600' : 'bg-gray-200 dark:bg-gray-700',
                       )}
                     >
                       <span className={clsx(
@@ -688,13 +794,14 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                         {RECURRENCE_TYPES.map(type => (
                           <button key={type}
                             onClick={() => {
-                              setForm(p => ({ ...p, recurrence_type: type, recurrence_config: {} }))
-                              persist({ recurrence_type: type, recurrence_config: {} })
+                              const cfg = defaultRecurrenceConfig(type)
+                              setForm(p => ({ ...p, recurrence_type: type, recurrence_config: cfg }))
+                              persist({ recurrence_type: type, recurrence_config: cfg })
                             }}
                             className={clsx(
                               'text-xs px-3 py-1.5 rounded-lg font-medium capitalize transition-all active:scale-95',
                               form.recurrence_type === type
-                                ? 'bg-purple-600 text-white'
+                                ? 'bg-accent-600 text-white'
                                 : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700',
                             )}
                           >{type}</button>
@@ -715,7 +822,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                                 }}
                                 className={clsx(
                                   'w-8 h-8 rounded-full text-xs font-medium transition-all active:scale-90',
-                                  sel ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700',
+                                  sel ? 'bg-accent-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700',
                                 )}
                               >{d.label}</button>
                             )
@@ -731,7 +838,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                             onChange={e => setForm(p => ({ ...p, recurrence_config: { ...p.recurrence_config, day: parseInt(e.target.value) || null } }))}
                             onBlur={e => persist({ recurrence_config: { ...form.recurrence_config, day: parseInt(e.target.value) || null } })}
                             placeholder="1–31"
-                            className="w-16 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2 py-1.5 text-gray-900 dark:text-white outline-none focus:border-purple-400 text-center"
+                            className="w-16 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2 py-1.5 text-gray-900 dark:text-white outline-none focus:border-accent-400 text-center"
                           />
                           <span className="text-xs text-gray-400">of every month</span>
                         </div>
@@ -750,7 +857,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                                   }}
                                   className={clsx(
                                     'text-xs px-2 py-1 rounded-lg font-medium transition-all active:scale-95',
-                                    sel ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400',
+                                    sel ? 'bg-accent-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400',
                                   )}
                                 >{m}</button>
                               )
@@ -764,7 +871,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                               onChange={e => setForm(p => ({ ...p, recurrence_config: { ...p.recurrence_config, day: parseInt(e.target.value) || null } }))}
                               onBlur={e => persist({ recurrence_config: { ...form.recurrence_config, day: parseInt(e.target.value) || null } })}
                               placeholder="1–31"
-                              className="w-16 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2 py-1.5 text-gray-900 dark:text-white outline-none focus:border-purple-400 text-center"
+                              className="w-16 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2 py-1.5 text-gray-900 dark:text-white outline-none focus:border-accent-400 text-center"
                             />
                           </div>
                         </div>
@@ -780,8 +887,36 @@ const [selectedTagIds, setSelectedTagIds] = useState(
                 <button
                   onClick={async () => {
                     setArchiving(true)
-                    await supabase.from('tasks').update({ archived: true }).eq('id', task.id)
+                    flushFocusedField()
+                    // Stop a running timer so its time isn't lost with the task.
+                    const cur = live.current
+                    const now = new Date()
+                    const updates = { archived: true }
+                    let secs = 0
+                    if (cur.timer_started_at) {
+                      secs = Math.max(0, Math.floor((now - new Date(cur.timer_started_at)) / 1000))
+                      updates.timer_started_at = null
+                      updates.time_spent_seconds = cur.time_spent_seconds + secs
+                    }
+                    const { error } = await withSessionRetry(() => supabase.from('tasks').update(updates).eq('id', task.id))
+                    if (error) {
+                      setArchiving(false)
+                      toast("Couldn't delete the task — check your connection", { tone: 'error' })
+                      return
+                    }
+                    if (secs) {
+                      withSessionRetry(() => supabase.from('time_logs').insert({
+                        task_id: task.id, user_id: task.user_id,
+                        started_at: cur.timer_started_at, ended_at: now.toISOString(), duration_seconds: secs,
+                      }))
+                    }
                     onArchive(task.id)
+                    toast('Task deleted', {
+                      action: {
+                        label: 'Undo',
+                        onClick: () => withSessionRetry(() => supabase.from('tasks').update({ archived: false }).eq('id', task.id)),
+                      },
+                    })
                   }}
                   disabled={archiving}
                   className="flex items-center gap-1.5 text-sm text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 font-medium transition-colors disabled:opacity-40"
@@ -827,7 +962,7 @@ function SortableSubtaskRow({ sub, isEditing, editTitle, onEditTitleChange, onTo
         onClick={onToggle}
         className={clsx(
           'w-4 h-4 rounded border-2 shrink-0 flex items-center justify-center transition-all active:scale-90',
-          sub.is_done ? 'bg-purple-600 border-purple-600 text-white' : 'border-gray-300 dark:border-gray-600 hover:border-purple-400',
+          sub.is_done ? 'bg-accent-600 border-accent-600 text-white' : 'border-gray-300 dark:border-gray-600 hover:border-accent-400',
         )}
       >
         {sub.is_done && <span className="text-[10px] leading-none font-bold">✓</span>}
@@ -840,9 +975,9 @@ function SortableSubtaskRow({ sub, isEditing, editTitle, onEditTitleChange, onTo
           onBlur={onCommitEdit}
           onKeyDown={e => {
             if (e.key === 'Enter') { e.preventDefault(); onCommitEdit() }
-            if (e.key === 'Escape') onCancelEdit()
+            if (e.key === 'Escape') { e.preventDefault(); onCancelEdit() }
           }}
-          className="flex-1 text-base md:text-sm bg-transparent outline-none border-b border-purple-400 text-gray-900 dark:text-white"
+          className="flex-1 text-base md:text-sm bg-transparent outline-none border-b border-accent-400 text-gray-900 dark:text-white"
         />
       ) : (
         <span className={clsx('flex-1 text-sm text-gray-700 dark:text-gray-300', sub.is_done && 'opacity-40')}>
@@ -852,12 +987,12 @@ function SortableSubtaskRow({ sub, isEditing, editTitle, onEditTitleChange, onTo
       {!isEditing && (
         <button
           onClick={onStartEdit}
-          className="shrink-0 px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/40 active:scale-95 transition-all md:opacity-0 md:group-hover:opacity-100"
+          className="shrink-0 px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/40 active:scale-95 transition-all md:can-hover:opacity-0 md:group-hover:opacity-100"
         >Rename</button>
       )}
       <button
         onClick={onDelete}
-        className="shrink-0 px-2 py-0.5 rounded-md text-xs font-medium bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 border border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/40 active:scale-95 transition-all md:opacity-0 md:group-hover:opacity-100"
+        className="shrink-0 px-2 py-0.5 rounded-md text-xs font-medium bg-red-50 dark:bg-red-900/20 text-red-500 dark:text-red-400 border border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/40 active:scale-95 transition-all md:can-hover:opacity-0 md:group-hover:opacity-100"
       >Delete</button>
     </div>
   )

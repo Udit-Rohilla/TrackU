@@ -1,7 +1,6 @@
-import { useRef } from 'react'
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
-  useSensor, useSensors, DragOverlay,
+  useSensor, useSensors,
 } from '@dnd-kit/core'
 import {
   SortableContext, horizontalListSortingStrategy,
@@ -32,7 +31,7 @@ function SortableTagButton({ tag, isActive, onClick }) {
       className={clsx(
         'px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-all duration-200 select-none',
         isActive
-          ? 'border-purple-600 text-purple-600 dark:text-purple-400'
+          ? 'border-accent-600 text-accent-600 dark:text-accent-400'
           : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200',
       )}
     >
@@ -85,7 +84,7 @@ export default function SortableTagStrip({
             onChange={e => setNewTag(p => ({ ...p, name: e.target.value }))}
             onKeyDown={e => { if (e.key === 'Enter') onCreateTag(); if (e.key === 'Escape') setNewTag(null) }}
             placeholder="Tag name"
-            className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded px-2 py-1 w-24 outline-none focus:border-purple-400 text-gray-900 dark:text-white"
+            className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded px-2 py-1 w-24 outline-none focus:border-accent-400 text-gray-900 dark:text-white"
           />
           <div className="flex gap-1">
             {['#7C3AED','#2563EB','#0891B2','#059669','#D97706','#DC2626','#DB2777','#9CA3AF'].map(c => (
@@ -97,7 +96,7 @@ export default function SortableTagStrip({
               />
             ))}
           </div>
-          <button onClick={onCreateTag} className="text-xs text-purple-600 dark:text-purple-400 font-medium hover:text-purple-700 transition-colors">Add</button>
+          <button onClick={onCreateTag} className="text-xs text-accent-600 dark:text-accent-400 font-medium hover:text-accent-700 transition-colors">Add</button>
         </div>
       ) : (
         <button

@@ -1,12 +1,42 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
+  // hover: styles only apply on devices that can really hover, so a tap on
+  // iPhone doesn't leave a card "stuck" lifted/highlighted.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     './index.html',
     './src/**/*.{js,jsx}',
   ],
   theme: {
     extend: {
+      // Brand accent. Every accent-* class in the app reads from here.
+      colors: {
+        accent: {
+          50:  '#faf5ff',
+          100: '#f3e8ff',
+          200: '#e9d5ff',
+          300: '#d8b4fe',
+          400: '#c084fc',
+          500: '#a855f7',
+          600: '#9333ea',
+          700: '#7e22ce',
+          800: '#6b21a8',
+          900: '#581c87',
+          950: '#3b0764',
+        },
+      },
+      // Type scale — five steps, used everywhere instead of ad-hoc sizes.
+      fontSize: {
+        'display': ['28px', { lineHeight: '32px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'title':   ['17px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body':    ['13.5px', { lineHeight: '20px' }],
+        'meta':    ['12px', { lineHeight: '16px' }],
+        'label':   ['10.5px', { lineHeight: '14px', letterSpacing: '0.08em' }],
+      },
+      fontFamily: {
+        mono: ['"SF Mono"', 'ui-monospace', 'Menlo', 'monospace'],
+      },
       keyframes: {
         slideUp: {
           '0%':   { transform: 'translateY(100%)', opacity: '0' },
@@ -43,5 +73,10 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `can-hover:` — only on devices with a real hover pointer. Use it for
+    // controls that are hidden until hover, so touch screens (iPad, iPhone in
+    // landscape ≥768px) always see them.
+    ({ addVariant }) => addVariant('can-hover', '@media (hover: hover) and (pointer: fine)'),
+  ],
 }

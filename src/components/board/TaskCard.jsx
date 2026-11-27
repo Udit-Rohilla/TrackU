@@ -2,6 +2,10 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { format, formatDistanceToNow } from 'date-fns'
 import clsx from 'clsx'
+import { memo } from 'react'
+import { doneAt, formatDuration } from '../../lib/time'
+import { useTick } from '../../hooks/useTick'
+import LiveTimer from './LiveTimer'
 
 const PRIORITY_STYLES = {
   urgent: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
@@ -10,9 +14,9 @@ const PRIORITY_STYLES = {
   low:    'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
 }
 
-function getUrgency(task) {
+function getUrgency(task, now) {
   if (task.status === 'done' || !task.deadline) return null
-  const diff = new Date(task.deadline) - Date.now()
+  const diff = new Date(task.deadline) - now
   if (diff < 0) return 'overdue'
   if (diff < 2 * 60 * 60 * 1000) return 'urgent'
   return null
@@ -25,17 +29,10 @@ function formatDeadline(deadline, urgency) {
   return { text: `Due ${format(due, 'MMM d')}`, cls: 'text-gray-400 dark:text-gray-500' }
 }
 
-function formatDuration(ms, isActive) {
-  const totalSec = Math.floor((ms || 0) / 1000)
-  if (isActive && totalSec < 60)   return `${totalSec}s`
-  if (isActive && totalSec < 3600) return `${Math.floor(totalSec / 60)}m`
-  const h = Math.floor(totalSec / 3600)
-  const m = Math.floor((totalSec % 3600) / 60)
-  return `${h}h ${m}m`
-}
-
-export function TaskCardDisplay({ task, isDragging, isOverlay, onHold }) {
-  const urgency  = getUrgency(task)
+export const TaskCardDisplay = memo(function TaskCardDisplay({ task, isDragging, isOverlay, onHold }) {
+  // Deadline colours change over time; one shared minute clock for all cards.
+  const now      = useTick(60_000)
+  const urgency  = getUrgency(task, now)
   const isDone   = task.status === 'done'
   const isOnHold = task.status === 'on_hold'
   const tags     = task.tags || []
@@ -56,7 +53,7 @@ export function TaskCardDisplay({ task, isDragging, isOverlay, onHold }) {
     <div
       className={clsx(
         // Base
-        'group bg-white dark:bg-gray-800 rounded-lg px-3 py-2.5 border border-gray-100 dark:border-gray-700 select-none',
+        'card group rounded-lg px-3 py-2.5 select-none',
         // Smooth hover lift (on the visual card, not the sortable wrapper)
         'transition-all duration-200 ease-out',
         !isOverlay && !isDragging && 'hover:-translate-y-0.5 hover:shadow-md hover:border-gray-200 dark:hover:border-gray-600',
@@ -80,9 +77,9 @@ export function TaskCardDisplay({ task, isDragging, isOverlay, onHold }) {
         </span>
         {(task.status === 'in_progress' || task.status === 'on_hold') && onHold && !isOverlay && (
           <button
-            onClick={e => { e.stopPropagation(); onHold() }}
+            onClick={e => { e.stopPropagation(); onHold(task) }}
             title={isOnHold ? 'Resume task' : 'Put on hold'}
-            className="shrink-0 mt-0.5 w-6 h-6 flex items-center justify-center rounded text-gray-300 dark:text-gray-600 hover:text-orange-500 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 transition-all duration-150 text-sm md:opacity-0 md:group-hover:opacity-100"
+            className="shrink-0 mt-0.5 w-6 h-6 flex items-center justify-center rounded text-gray-300 dark:text-gray-600 hover:text-orange-500 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 transition-all duration-150 text-sm md:can-hover:opacity-0 md:group-hover:opacity-100"
           >{isOnHold ? '▶' : '⏸'}</button>
         )}
       </div>
@@ -122,8 +119,8 @@ export function TaskCardDisplay({ task, isDragging, isOverlay, onHold }) {
           <div className="flex items-center gap-2">
             <div className="flex-1 h-1 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
               <div
-                className="h-full bg-purple-500 rounded-full transition-all duration-300"
-                style={{ width: `${subtaskPct}%` }}
+                className="h-full w-full bg-accent-500 rounded-full origin-left transition-transform duration-300"
+                style={{ transform: `scaleX(${subtaskPct / 100})` }}
               />
             </div>
             <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0 tabular-nums">
@@ -136,9 +133,9 @@ export function TaskCardDisplay({ task, isDragging, isOverlay, onHold }) {
       {/* Footer */}
       <div className="flex items-center justify-between mt-2 pl-4">
         <div className="text-xs">
-          {isDone && task.updated_at ? (
+          {isDone && doneAt(task) ? (
             <span className="text-gray-400 dark:text-gray-500">
-              Done {format(new Date(task.updated_at), 'MMM d')}
+              Done {format(new Date(doneAt(task)), 'MMM d')}
             </span>
           ) : task.deadline ? (
             <span className={formatDeadline(task.deadline, urgency).cls}>
@@ -147,22 +144,19 @@ export function TaskCardDisplay({ task, isDragging, isOverlay, onHold }) {
           ) : null}
         </div>
 
-        {task.isTimerActive ? (
-          <div className="flex items-center gap-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs px-2 py-0.5 rounded-full font-medium tabular-nums">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse shrink-0" />
-            {formatDuration(task.timeLoggedMs, true)}
-          </div>
+        {task.timer_started_at ? (
+          <LiveTimer startedAt={task.timer_started_at} spentSeconds={task.time_spent_seconds} />
         ) : (
           <span className="text-xs text-gray-400 dark:text-gray-500 tabular-nums">
-            {formatDuration(task.timeLoggedMs, false)}
+            {formatDuration((task.time_spent_seconds || 0) * 1000, false)}
           </span>
         )}
       </div>
     </div>
   )
-}
+})
 
-export default function TaskCard({ task, onCardClick, onHold }) {
+function TaskCard({ task, onCardClick, onHold }) {
   const {
     attributes, listeners, setNodeRef,
     transform, transition, isDragging,
@@ -182,7 +176,10 @@ export default function TaskCard({ task, onCardClick, onHold }) {
       {...listeners}
       onClick={() => !isDragging && onCardClick?.(task)}
     >
-      <TaskCardDisplay task={task} isDragging={isDragging} onHold={onHold ? () => onHold(task) : undefined} />
+      {/* onHold is passed through as-is (stable) so the memoised display can skip re-renders */}
+      <TaskCardDisplay task={task} isDragging={isDragging} onHold={onHold} />
     </div>
   )
 }
+
+export default memo(TaskCard)

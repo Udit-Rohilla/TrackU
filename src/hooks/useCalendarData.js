@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useToday } from './useToday'
+import { useOnResume } from './useOnResume'
 import { format, startOfDay } from 'date-fns'
 import { supabase, withSessionRetry } from '../lib/supabase'
-import { computeTimeLogged } from '../lib/time'
+import { computeTimeLogged, doneAt } from '../lib/time'
+import { isRecurringOnDate, isCoveredAhead } from '../lib/recurrence'
+import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 
 function normalizeTasks(data = []) {
   return data.map(task => ({
@@ -14,75 +18,78 @@ function normalizeTasks(data = []) {
   }))
 }
 
-export function isRecurringOnDate(task, date) {
-  const { recurrence_type, recurrence_config } = task
-  switch (recurrence_type) {
-    case 'daily':   return true
-    case 'weekly':  return (recurrence_config?.days || []).includes(date.getDay())
-    case 'monthly': return recurrence_config?.day === date.getDate()
-    case 'yearly': {
-      return recurrence_config?.month === date.getMonth() + 1 &&
-             recurrence_config?.day   === date.getDate()
-    }
-    default: return false
-  }
+export { isRecurringOnDate }
+
+// ── Day index ────────────────────────────────────────────────────────────────
+// Bucket tasks by day ONCE per tasks array, then answer each calendar cell from
+// the buckets (and cache the answer). Previously every cell re-scanned every
+// task ~5 times, and a month view has 42 cells.
+const dayIndexCache = new WeakMap()   // tasks array -> { todayKey, byDay, recurringTasks, cache }
+
+function dayKey(d) {
+  return format(d, 'yyyy-MM-dd')
 }
 
+function buildIndex(tasks, todayKey) {
+  const byDay = new Map()   // key -> { done:[], history:[], due:[] }
+  const bucket = k => {
+    let b = byDay.get(k)
+    if (!b) { b = { done: [], history: [], due: [] }; byDay.set(k, b) }
+    return b
+  }
+  const recurringTasks = []
+  for (const t of tasks) {
+    if (t._isHistory) {
+      if (t.updated_at) bucket(dayKey(new Date(t.updated_at))).history.push(t)
+      continue
+    }
+    if (t.archived) continue
+    if (t.status === 'done') {
+      if (doneAt(t)) bucket(dayKey(new Date(doneAt(t)))).done.push(t)
+    } else if (t.deadline) {
+      bucket(dayKey(new Date(t.deadline))).due.push(t)
+    }
+    if (t.is_recurring) recurringTasks.push(t)
+  }
+  return { todayKey, byDay, recurringTasks, cache: new Map() }
+}
+
+const EMPTY = { done: [], history: [], due: [] }
+
 export function getDayData(date, tasks) {
-  const dateStr = format(date, 'yyyy-MM-dd')
   const today   = startOfDay(new Date())
+  const todayKey = dayKey(today)
+  let index = dayIndexCache.get(tasks)
+  // Rebuild when the array changes or the day rolls over ("past" depends on today).
+  if (!index || index.todayKey !== todayKey) {
+    index = buildIndex(tasks, todayKey)
+    dayIndexCache.set(tasks, index)
+  }
+  const dateStr = dayKey(date)
+  const hit = index.cache.get(dateStr)
+  if (hit) return hit
+
   const isPast  = startOfDay(date) < today
+  const b = index.byDay.get(dateStr) || EMPTY
 
-  // Regular done tasks (non-recurring, or recurring manually set to done)
-  const recentDone = tasks.filter(t =>
-    !t._isHistory &&
-    t.status === 'done' &&
-    t.updated_at &&
-    format(new Date(t.updated_at), 'yyyy-MM-dd') === dateStr
-  )
+  const completed = [...b.done, ...b.history]
+  // Real task IDs that already have a history completion on this date, so they
+  // don't also show up in the recurring (scheduled) slot.
+  const historyTaskIds = new Set(b.history.map(t => t._sourceTaskId).filter(Boolean))
+  const deadlines = isPast ? [] : b.due
+  const overdue   = isPast ? b.due : []
 
-  // Virtual history entries synthesized from recurring_history table
-  const historyDone = tasks.filter(t =>
-    t._isHistory &&
-    t.updated_at &&
-    format(new Date(t.updated_at), 'yyyy-MM-dd') === dateStr
-  )
-
-  const completed = [...recentDone, ...historyDone]
-
-  // Track real task IDs that already have a history completion on this date
-  // so they don't also show up in the recurring (scheduled) slot
-  const historyTaskIds = new Set(historyDone.map(t => t._sourceTaskId).filter(Boolean))
-
-  const deadlines = tasks.filter(t =>
-    !t._isHistory && !t.archived && t.status !== 'done' &&
-    t.deadline &&
-    format(new Date(t.deadline), 'yyyy-MM-dd') === dateStr &&
-    !isPast
-  )
-
-  const overdue = tasks.filter(t =>
-    !t._isHistory && !t.archived && t.status !== 'done' &&
-    t.deadline &&
-    format(new Date(t.deadline), 'yyyy-MM-dd') === dateStr &&
-    isPast
-  )
-
-  const excludeIds = new Set([
-    ...completed.map(t => t.id),
-    ...deadlines.map(t => t.id),
-    ...overdue.map(t => t.id),
-  ])
-
-  const recurring = tasks.filter(t =>
-    !t._isHistory &&
-    t.is_recurring && !t.archived &&
+  const excludeIds = new Set([...completed, ...deadlines, ...overdue].map(t => t.id))
+  const recurring = index.recurringTasks.filter(t =>
     !excludeIds.has(t.id) &&
     !historyTaskIds.has(t.id) &&
-    isRecurringOnDate(t, date)
+    isRecurringOnDate(t, date) &&
+    !isCoveredAhead(t, date, today)
   )
 
-  return { completed, deadlines, overdue, recurring }
+  const result = { completed, deadlines, overdue, recurring }
+  index.cache.set(dateStr, result)
+  return result
 }
 
 export function useCalendarData(session) {
@@ -90,51 +97,42 @@ export function useCalendarData(session) {
   const [allTags, setAllTags] = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => { fetchAll() }, [session.user.id])
+  const fetchSeq = useRef(0)
+  const histTimer = useRef(null)
+  const today = useToday()
+  // Load, reload at midnight, and resync when the app comes back to the foreground.
+  useEffect(() => { fetchAll() }, [session.user.id, today])
+  useOnResume(() => fetchAll())
 
   useEffect(() => {
-    const channel = supabase
-      .channel('calendar-tasks-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
-        // Refetch the joined row — payload.new is the bare tasks row without
-        // task_tags/subtasks, which would otherwise wipe tags & subtask counts.
-        const { data } = await supabase
-          .from('tasks')
-          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-          .eq('id', payload.new.id)
-          .single()
-        if (!data || data.archived) return
-        const [normalized] = normalizeTasks([data])
-        setTasks(prev => prev.some(t => t.id === normalized.id)
-          ? prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t)
-          : [...prev, normalized]
-        )
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
-        const { data } = await supabase
-          .from('tasks')
-          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-          .eq('id', payload.new.id)
-          .single()
-        if (!data || data.archived) {
-          setTasks(prev => prev.filter(t => t.id !== payload.new.id))
-          return
+    const unsubscribe = subscribeTasks('calendar-tasks-realtime', session.user.id, {
+      onRows: rows => setTasks(prev => {
+        let next = prev
+        for (const row of rows) {
+          if (row.archived) { next = next.filter(t => t._isHistory || t.id !== row.id); continue }
+          const [normalized] = normalizeTasks([row])
+          next = next.some(t => !t._isHistory && t.id === normalized.id)
+            ? next.map(t => !t._isHistory && t.id === normalized.id && isNewer(normalized, t) ? { ...t, ...normalized } : t)
+            : [...next, normalized]
         }
-        const [normalized] = normalizeTasks([data])
-        setTasks(prev => prev.some(t => t.id === normalized.id)
-          ? prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t)
-          : [...prev, normalized]
-        )
-      })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
-        setTasks(prev => prev.filter(t => t.id !== payload.old.id))
+        return next
+      }),
+      onDelete: id => setTasks(prev => prev.filter(t => t._isHistory || t.id !== id)),
+    })
+    // Recurring completions made on another device/page → refresh the done dots.
+    const histChannel = supabase
+      .channel('calendar-history-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'recurring_history', filter: `user_id=eq.${session.user.id}` }, () => {
+        clearTimeout(histTimer.current)
+        histTimer.current = setTimeout(fetchAll, 400)
       })
       .subscribe()
 
-    return () => { supabase.removeChannel(channel) }
+    return () => { clearTimeout(histTimer.current); unsubscribe(); supabase.removeChannel(histChannel) }
   }, [session.user.id])
 
   async function fetchAll() {
+    const reqId = ++fetchSeq.current
     const [{ data: taskData }, { data: tagData }, { data: histData }] = await Promise.all([
       supabase
         .from('tasks')
@@ -150,6 +148,7 @@ export function useCalendarData(session) {
         .order('completed_at', { ascending: false }),
     ])
 
+    if (reqId !== fetchSeq.current) return      // a newer fetch is on its way
     const normalizedTasks = normalizeTasks(taskData || [])
 
     // Synthesize a virtual "done" task for every recurring_history completion.
@@ -175,6 +174,10 @@ export function useCalendarData(session) {
 
   function handleTaskUpdate(updatedRaw) {
     const [normalized] = normalizeTasks([updatedRaw])
+    if (normalized.archived) {
+      setTasks(prev => prev.filter(t => t._isHistory || t.id !== normalized.id))
+      return
+    }
     setTasks(prev => prev.map(t =>
       !t._isHistory && t.id === normalized.id ? { ...t, ...normalized } : t
     ))
@@ -192,10 +195,11 @@ export function useCalendarData(session) {
       .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
       .single())
 
-    if (data) {
-      const [normalized] = normalizeTasks([data])
-      setTasks(prev => [...prev, normalized])
-    }
+    if (!data) return false
+    const [normalized] = normalizeTasks([data])
+    // The realtime INSERT echo may already have added it.
+    setTasks(prev => prev.some(t => t.id === normalized.id) ? prev : [...prev, normalized])
+    return true
   }
 
   return { tasks, allTags, loading, handleTaskUpdate, addTask }

@@ -123,7 +123,7 @@ export default function RecurringPage({ session }) {
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-sm font-semibold text-gray-900 dark:text-white">Recurring</h1>
+          <h1 className="text-title text-gray-900 dark:text-white">Recurring</h1>
           <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium">
             {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
           </span>
@@ -135,18 +135,18 @@ export default function RecurringPage({ session }) {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search…"
-              className="pl-7 pr-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-purple-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-40 transition-all focus:w-52"
+              className="pl-7 pr-8 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-40 md:transition-[width] md:focus:w-52"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search"
               >✕</button>
             )}
           </div>
           <button
             onClick={() => setAddingToColumn('daily')}
-            className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-medium transition-all active:scale-95 shadow-sm hover:shadow-md whitespace-nowrap"
+            className="btn-primary whitespace-nowrap"
           >+ New Task</button>
         </div>
       </div>
@@ -163,7 +163,7 @@ export default function RecurringPage({ session }) {
                 className={clsx(
                   'px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-all duration-200',
                   activeTab === tab.id
-                    ? 'border-purple-600 text-purple-600 dark:text-purple-400'
+                    ? 'border-accent-600 text-accent-600 dark:text-accent-400'
                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200',
                 )}
               >
@@ -188,7 +188,7 @@ export default function RecurringPage({ session }) {
               className={clsx(
                 'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border font-medium transition-all',
                 sortActive
-                  ? 'border-purple-200 text-purple-600 bg-purple-50 dark:border-purple-800 dark:text-purple-400 dark:bg-purple-900/20'
+                  ? 'border-accent-200 text-accent-600 bg-accent-50 dark:border-accent-800 dark:text-accent-400 dark:bg-accent-900/20'
                   : 'border-gray-200 text-gray-500 dark:border-gray-700 dark:text-gray-400 hover:border-gray-300 hover:text-gray-600 dark:hover:border-gray-600 dark:hover:text-gray-300',
               )}
             >
@@ -206,11 +206,11 @@ export default function RecurringPage({ session }) {
                       className={clsx(
                         'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
                         sortBy === o.id
-                          ? 'text-purple-600 dark:text-purple-400 font-medium'
+                          ? 'text-accent-600 dark:text-accent-400 font-medium'
                           : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
                       )}
                     >
-                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-purple-600 dark:text-purple-400' : 'opacity-0')}>✓</span>
+                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
                       {o.label}
                     </button>
                   ))}

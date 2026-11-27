@@ -5,7 +5,7 @@ import { getDayData } from '../../hooks/useCalendarData'
 // Left-border accent + subtle background per task type
 const TYPE_STYLE = {
   overdue:   { border: 'border-l-red-400',    bg: 'bg-red-50/70 dark:bg-red-900/10',       label: 'Overdue',   labelCls: 'text-red-500 dark:text-red-400' },
-  deadline:  { border: 'border-l-purple-400', bg: 'bg-purple-50/60 dark:bg-purple-900/10', label: 'Due',       labelCls: 'text-purple-500 dark:text-purple-400' },
+  deadline:  { border: 'border-l-accent-400', bg: 'bg-accent-50/60 dark:bg-accent-900/10', label: 'Due',       labelCls: 'text-accent-500 dark:text-accent-400' },
   recurring: { border: 'border-l-amber-400',  bg: 'bg-amber-50/60 dark:bg-amber-900/10',   label: 'Recurring', labelCls: 'text-amber-500 dark:text-amber-400' },
   completed: { border: 'border-l-green-400',  bg: 'bg-gray-50/80 dark:bg-gray-800/30',     label: 'Done',      labelCls: 'text-green-500 dark:text-green-400' },
 }
@@ -72,7 +72,7 @@ function WeekTaskCard({ task, type, onClick }) {
         <div className="flex items-center gap-1.5 mt-1.5">
           <div className="flex-1 h-0.5 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
             <div
-              className="h-full rounded-full bg-purple-400"
+              className="h-full rounded-full bg-accent-400"
               style={{ width: `${(task.subtaskDoneCount / task.subtaskCount) * 100}%` }}
             />
           </div>
@@ -115,18 +115,18 @@ export default function WeekView({ currentDate, tasks, onTaskClick }) {
             <div className={clsx(
               'shrink-0 text-center pt-3 pb-2.5 px-1 relative',
               isToday
-                ? 'border-b-2 border-purple-500 bg-purple-50 dark:bg-purple-950/30'
+                ? 'border-b-2 border-accent-500 bg-accent-50 dark:bg-accent-950/30'
                 : 'border-b border-gray-100 dark:border-gray-800',
             )}>
               <div className={clsx(
                 'text-[10px] font-semibold uppercase tracking-widest mb-0.5',
-                isToday ? 'text-purple-500 dark:text-purple-400' : 'text-gray-400 dark:text-gray-500',
+                isToday ? 'text-accent-500 dark:text-accent-400' : 'text-gray-400 dark:text-gray-500',
               )}>
                 {format(day, 'EEE')}
               </div>
               <div className={clsx(
                 'inline-flex items-center justify-center w-7 h-7 rounded-full text-sm font-bold',
-                isToday ? 'bg-purple-600 text-white' : 'text-gray-700 dark:text-gray-300',
+                isToday ? 'bg-accent-600 text-white' : 'text-gray-700 dark:text-gray-300',
               )}>
                 {format(day, 'd')}
               </div>
@@ -135,7 +135,7 @@ export default function WeekView({ currentDate, tasks, onTaskClick }) {
                 <span className={clsx(
                   'absolute top-2 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums',
                   isToday
-                    ? 'bg-purple-200 dark:bg-purple-800/60 text-purple-700 dark:text-purple-300'
+                    ? 'bg-accent-200 dark:bg-accent-800/60 text-accent-700 dark:text-accent-300'
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400',
                 )}>
                   {taskCount}

@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="/icon-192.svg" />
     <title>TrackU</title>
     <script>
-      (function(){var t=localStorage.getItem('theme')||'system';if(t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')})()
+      (function(){try{var t=localStorage.getItem('theme')||'system';if(t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}})()
     </script>
   </head>
   <body>

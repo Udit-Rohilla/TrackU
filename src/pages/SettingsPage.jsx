@@ -1,32 +1,27 @@
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
 import { Sun, Monitor, Moon, LogOut, Bell, Tag, Palette, LayoutGrid, User, AlertTriangle, Pencil, Trash2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
+import { supabase, withSessionRetry } from '../lib/supabase'
+import { useToast } from '../components/ui/toastContext'
 import { sendNtfyNotification } from '../lib/notifications'
+import { applyTheme } from '../lib/appearance'
 
 const COLORS = ['#7C3AED','#2563EB','#0891B2','#059669','#D97706','#DC2626','#DB2777','#9CA3AF']
 
-function applyTheme(t) {
-  const root = document.documentElement
-  if (t === 'dark') root.classList.add('dark')
-  else if (t === 'light') root.classList.remove('dark')
-  else root.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches)
-  localStorage.setItem('theme', t)
-}
 
 function Card({ children, className }) {
   return (
-    <div className={clsx('bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden', className)}>
+    <div className={clsx('card overflow-hidden', className)}>
       {children}
     </div>
   )
 }
 
-function CardHeader({ icon: Icon, title, color = 'text-purple-600 dark:text-purple-400' }) {
+function CardHeader({ icon: Icon, title, color = 'text-accent-600 dark:text-accent-400' }) {
   return (
     <div className="flex items-center gap-2 px-5 pt-5 pb-1">
       <Icon size={16} strokeWidth={2} className={clsx('shrink-0', color)} />
-      <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{title}</h2>
+      <h2 className="text-body font-semibold text-gray-900 dark:text-white">{title}</h2>
     </div>
   )
 }
@@ -38,18 +33,18 @@ function ThemeOption({ id, label, icon: Icon, active, onClick }) {
       className={clsx(
         'flex-1 flex flex-col items-center gap-2 py-3.5 px-2 rounded-xl border-2 transition-all active:scale-95',
         active
-          ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/30'
+          ? 'border-accent-500 bg-accent-50 dark:bg-accent-950/30'
           : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800/50',
       )}
     >
       <Icon
         size={20}
         strokeWidth={1.8}
-        className={active ? 'text-purple-600 dark:text-purple-400' : 'text-gray-400 dark:text-gray-500'}
+        className={active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400 dark:text-gray-500'}
       />
       <span className={clsx(
         'text-xs font-medium',
-        active ? 'text-purple-600 dark:text-purple-400' : 'text-gray-500 dark:text-gray-400',
+        active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400',
       )}>{label}</span>
     </button>
   )
@@ -70,9 +65,26 @@ function ColorDots({ selected, onChange }) {
   )
 }
 
+// Per-user preferences kept in this browser (board filter, sort, tag tabs…).
+// Cleared on sign-out so the next person on this device starts clean.
+function clearAppStorage() {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith('tracku_')).forEach(k => localStorage.removeItem(k))
+  } catch { /* private mode */ }
+}
+
 export default function SettingsPage({ session }) {
+  const toast = useToast()
   const [loading, setLoading]             = useState(true)
   const [theme, setThemeState]            = useState(localStorage.getItem('theme') || 'system')
+
+  useEffect(() => {
+    const sync = () => {
+      setThemeState(localStorage.getItem('theme') || 'system')
+    }
+    window.addEventListener('tracku:appearance', sync)
+    return () => window.removeEventListener('tracku:appearance', sync)
+  }, [])
   const [defaultFilter, setDefaultFilter] = useState(localStorage.getItem('tracku_board_default') || 'all')
   const [tags, setTags]                   = useState([])
   const [editingTagId, setEditingTagId]   = useState(null)
@@ -104,10 +116,11 @@ export default function SettingsPage({ session }) {
   async function handleThemeChange(t) {
     setThemeState(t)
     applyTheme(t)
-    supabase.from('user_settings').upsert(
+    const { error } = await withSessionRetry(() => supabase.from('user_settings').upsert(
       { user_id: session.user.id, theme: t, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' },
-    )
+    ))
+    if (error) toast("Theme changed here, but couldn't sync it to your other devices", { tone: 'error' })
   }
 
   function handleDefaultFilterChange(id) {
@@ -125,14 +138,17 @@ export default function SettingsPage({ session }) {
   async function saveEdit(tagId) {
     const name = editForm.name.trim()
     if (!name) return
-    await supabase.from('tags').update({ name, color: editForm.color }).eq('id', tagId)
+    const { error } = await withSessionRetry(() => supabase.from('tags').update({ name, color: editForm.color }).eq('id', tagId))
+    if (error) { toast("Couldn't save the tag — check your connection", { tone: 'error' }); return }
     setTags(prev => prev.map(t => t.id === tagId ? { ...t, name, color: editForm.color } : t))
     setEditingTagId(null)
   }
 
   async function deleteTag(tagId) {
-    await supabase.from('task_tags').delete().eq('tag_id', tagId)
-    await supabase.from('tags').delete().eq('id', tagId)
+    // Deleting the tag removes its task links too (ON DELETE CASCADE), so one
+    // write either fully succeeds or leaves everything as it was.
+    const { error } = await withSessionRetry(() => supabase.from('tags').delete().eq('id', tagId))
+    if (error) { toast("Couldn't delete the tag — check your connection", { tone: 'error' }); return }
     setTags(prev => prev.filter(t => t.id !== tagId))
     setDeletingTagId(null)
   }
@@ -141,16 +157,18 @@ export default function SettingsPage({ session }) {
     const name = newTag?.name?.trim()
     if (!name) { setNewTag(null); return }
     const color = newTag.color || '#7C3AED'
-    const { data } = await supabase.from('tags').insert({ name, color, user_id: session.user.id }).select().single()
+    const { data } = await withSessionRetry(() => supabase.from('tags').insert({ name, color, user_id: session.user.id }).select().single())
+    if (!data) { toast("Couldn't create the tag — check your connection", { tone: 'error' }); return }
     if (data) setTags(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
     setNewTag(null)
   }
 
   async function saveNtfy() {
-    await supabase.from('user_settings').upsert(
+    const { error } = await withSessionRetry(() => supabase.from('user_settings').upsert(
       { user_id: session.user.id, ntfy_topic: ntfyTopic.trim() || null, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' },
-    )
+    ))
+    if (error) { toast("Couldn't save the topic — check your connection", { tone: 'error' }); return }
     setNtfySaved(true)
     setTimeout(() => setNtfySaved(false), 2000)
   }
@@ -159,13 +177,15 @@ export default function SettingsPage({ session }) {
     const topic = ntfyTopic.trim()
     if (!topic) return
     setTesting(true)
-    const ok = await sendNtfyNotification(topic, 'TrackU Test', 'Your deadline notifications are working!')
+    const ok = await sendNtfyNotification(topic, 'TrackU Test', 'Your reminders are working!')
     setTesting(false)
-    if (!ok) alert('Failed — check the topic name and try again.')
+    if (ok) toast('Test notification sent')
+    else toast('Test failed — check the topic name and try again', { tone: 'error' })
   }
 
   async function handleSignOut() {
     setSigningOut(true)
+    clearAppStorage()
     await supabase.auth.signOut()
   }
 
@@ -176,11 +196,11 @@ export default function SettingsPage({ session }) {
   const allFilterOpts = [{ id: 'all', name: 'All Tasks', color: '#9CA3AF' }, ...tags]
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-gray-50 dark:bg-gray-950">
+    <div className="flex flex-col h-full overflow-hidden">
 
       {/* Page header */}
       <div className="px-5 md:px-8 pt-5 md:pt-6 pb-4 shrink-0">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">Settings</h1>
+        <h1 className="text-display text-gray-900 dark:text-white">Settings</h1>
         <p className="hidden md:block text-xs text-gray-400 dark:text-gray-500 mt-0.5">Manage your workspace preferences and account</p>
       </div>
 
@@ -216,14 +236,14 @@ export default function SettingsPage({ session }) {
                       className={clsx(
                         'flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs transition-all text-left active:scale-95',
                         defaultFilter === opt.id
-                          ? 'bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 font-medium'
+                          ? 'bg-accent-50 dark:bg-accent-950/30 text-accent-700 dark:text-accent-300 font-medium'
                           : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800',
                       )}
                     >
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: opt.color }} />
                       <span className="truncate">{opt.name}</span>
                       {defaultFilter === opt.id && (
-                        <span className="ml-auto w-3.5 h-3.5 rounded-full bg-purple-600 flex items-center justify-center text-white text-[9px] shrink-0">✓</span>
+                        <span className="ml-auto w-3.5 h-3.5 rounded-full bg-accent-600 flex items-center justify-center text-white text-[9px] shrink-0">✓</span>
                       )}
                     </button>
                   ))}
@@ -243,18 +263,18 @@ export default function SettingsPage({ session }) {
                   {tags.map(tag => (
                     <div key={tag.id}>
                       {editingTagId === tag.id ? (
-                        <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 space-y-2.5 border border-purple-200 dark:border-purple-800">
+                        <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 space-y-2.5 border border-accent-200 dark:border-accent-800">
                           <input
                             autoFocus
                             value={editForm.name}
                             onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))}
                             onKeyDown={e => { if (e.key === 'Enter') saveEdit(tag.id); if (e.key === 'Escape') setEditingTagId(null) }}
-                            className="w-full text-sm bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-purple-400"
+                            className="w-full text-sm bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-accent-400"
                           />
                           <div className="flex items-center gap-2">
                             <ColorDots selected={editForm.color} onChange={c => setEditForm(p => ({ ...p, color: c }))} />
                             <div className="flex gap-1.5 ml-auto shrink-0">
-                              <button onClick={() => saveEdit(tag.id)} className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-medium transition-all active:scale-95">Save</button>
+                              <button onClick={() => saveEdit(tag.id)} className="text-xs px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-700 text-white font-medium transition-all active:scale-95">Save</button>
                               <button onClick={() => setEditingTagId(null)} className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all active:scale-95">Cancel</button>
                             </div>
                           </div>
@@ -271,7 +291,7 @@ export default function SettingsPage({ session }) {
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
                           <span className="flex-1 text-sm text-gray-700 dark:text-gray-300">{tag.name}</span>
                           {/* Always visible on mobile (no hover); hover-reveal on desktop */}
-                          <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                          <div className="flex gap-1 opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 transition-opacity">
                             <button
                               onClick={() => startEdit(tag)}
                               className="p-2 md:p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all"
@@ -295,19 +315,19 @@ export default function SettingsPage({ session }) {
                   )}
 
                   {newTag ? (
-                    <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 space-y-2.5 mt-1 border border-purple-200 dark:border-purple-800">
+                    <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 space-y-2.5 mt-1 border border-accent-200 dark:border-accent-800">
                       <input
                         autoFocus
                         value={newTag.name}
                         onChange={e => setNewTag(p => ({ ...p, name: e.target.value }))}
                         onKeyDown={e => { if (e.key === 'Enter') createTag(); if (e.key === 'Escape') setNewTag(null) }}
                         placeholder="Label name…"
-                        className="w-full text-sm bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-purple-400 placeholder-gray-300"
+                        className="w-full text-sm bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-accent-400 placeholder-gray-300"
                       />
                       <div className="flex items-center gap-2">
                         <ColorDots selected={newTag.color} onChange={c => setNewTag(p => ({ ...p, color: c }))} />
                         <div className="flex gap-1.5 ml-auto shrink-0">
-                          <button onClick={createTag} className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-medium transition-all active:scale-95">Add</button>
+                          <button onClick={createTag} className="text-xs px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-700 text-white font-medium transition-all active:scale-95">Add</button>
                           <button onClick={() => setNewTag(null)} className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all active:scale-95">Cancel</button>
                         </div>
                       </div>
@@ -315,7 +335,7 @@ export default function SettingsPage({ session }) {
                   ) : (
                     <button
                       onClick={() => { setNewTag({ name: '', color: '#7C3AED' }); setEditingTagId(null); setDeletingTagId(null) }}
-                      className="mt-1 w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium text-purple-600 dark:text-purple-400 border border-dashed border-purple-200 dark:border-purple-800 hover:border-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/20 transition-all active:scale-95"
+                      className="mt-1 w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium text-accent-600 dark:text-accent-400 border border-dashed border-accent-200 dark:border-accent-800 hover:border-accent-400 hover:bg-accent-50 dark:hover:bg-accent-950/20 transition-all active:scale-95"
                     >
                       <span className="text-base leading-none">+</span> New Label
                     </button>
@@ -335,17 +355,17 @@ export default function SettingsPage({ session }) {
                     onChange={e => setNtfyTopic(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && saveNtfy()}
                     placeholder="your-private-topic"
-                    className="w-full text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white outline-none focus:border-purple-400 transition-colors placeholder-gray-300 dark:placeholder-gray-600"
+                    className="w-full text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white outline-none focus:border-accent-400 transition-colors placeholder-gray-300 dark:placeholder-gray-600"
                   />
                 </div>
 
                 <div>
                   <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Push Notifications</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 mb-3">Real-time deadline alerts on your phone</p>
+                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 mb-3">Deadline and recurring reminders on your phone, even when TrackU is closed</p>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={saveNtfy}
-                      className="flex-1 text-sm font-medium py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition-all active:scale-95"
+                      className="flex-1 text-sm font-medium py-2.5 rounded-xl bg-accent-600 hover:bg-accent-700 text-white transition-all active:scale-95"
                     >
                       {ntfySaved ? '✓ Saved' : 'Save'}
                     </button>
@@ -362,7 +382,7 @@ export default function SettingsPage({ session }) {
                 </div>
 
                 <p className="text-xs text-gray-400 dark:text-gray-500 pt-1 border-t border-gray-100 dark:border-gray-800">
-                  Install the <a href="https://ntfy.sh" target="_blank" rel="noopener noreferrer" className="text-purple-500 hover:underline">ntfy app</a> and subscribe to your topic. Treat it like a password.
+                  Install the <a href="https://ntfy.sh" target="_blank" rel="noopener noreferrer" className="text-accent-500 hover:underline">ntfy app</a> and subscribe to your topic. Treat it like a password. Reminders follow this device's time zone.
                 </p>
               </div>
             </Card>
@@ -375,7 +395,7 @@ export default function SettingsPage({ session }) {
               <CardHeader icon={User} title="Account" />
               <div className="px-5 pt-3 pb-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-sm font-bold text-white shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-400 to-accent-500 flex items-center justify-center text-sm font-bold text-white shrink-0">
                     {session.user.email?.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -403,7 +423,11 @@ export default function SettingsPage({ session }) {
                 <button
                   onClick={() => {
                     if (window.confirm('This will permanently delete your account and all data. Are you sure?')) {
-                      supabase.rpc('delete_user').then(() => supabase.auth.signOut())
+                      supabase.rpc('delete_user').then(({ error }) => {
+                        if (error) { toast("Couldn't delete your account — nothing was removed. Try again.", { tone: 'error' }); return }
+                        clearAppStorage()
+                        supabase.auth.signOut()
+                      })
                     }
                   }}
                   className="w-full text-sm font-medium py-2.5 rounded-xl border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all active:scale-95"

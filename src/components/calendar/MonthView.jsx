@@ -37,7 +37,8 @@ function getMonthGrid(date) {
   return cells
 }
 
-export default function MonthView({ currentDate, tasks, selectedDate, onDateClick }) {
+// `variant` picks the layout to build; the other one isn't rendered at all.
+export default function MonthView({ currentDate, tasks, selectedDate, onDateClick, variant = 'desktop' }) {
   const cells = getMonthGrid(currentDate)
   const today = startOfDay(new Date())
 
@@ -45,7 +46,7 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
     <div className="flex-1 flex flex-col min-w-0">
 
       {/* ── Desktop card ── */}
-      <div className="hidden md:block px-6 py-5 h-full">
+      {variant === 'desktop' && <div className="px-6 py-5 h-full">
         <div className="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden h-full flex flex-col">
 
           {/* Day headers */}
@@ -133,11 +134,11 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
             })}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ── Mobile monthly card ── */}
-      <div
-        className="md:hidden flex-1 flex flex-col"
+      {variant === 'mobile' && <div
+        className="flex-1 flex flex-col"
         style={{ paddingBottom: 'calc(88px + env(safe-area-inset-bottom, 0px))' }}
       >
         {/* Month title */}
@@ -235,7 +236,7 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
             })}
           </div>
         </div>
-      </div>
+      </div>}
 
     </div>
   )

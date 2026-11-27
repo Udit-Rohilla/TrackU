@@ -16,8 +16,8 @@ const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 function DropLine() {
   return (
     <div className="flex items-center gap-0 pointer-events-none -my-0.5 relative z-10">
-      <div className="w-3 h-3 rounded-full border-2 border-purple-500 bg-white dark:bg-gray-950 shrink-0 -mr-0.5" />
-      <div className="flex-1 h-0.5 bg-purple-500 rounded-full" />
+      <div className="w-3 h-3 rounded-full border-2 border-accent-500 bg-white dark:bg-gray-950 shrink-0 -mr-0.5" />
+      <div className="flex-1 h-0.5 bg-accent-500 rounded-full" />
     </div>
   )
 }
@@ -31,6 +31,7 @@ export default function KanbanColumn({
   const [newTitle, setNewTitle]             = useState('')
   const [selectedTagIds, setSelectedTagIds] = useState(new Set())
   const inputRef = useRef(null)
+  const cancelRef = useRef(false)
   const meta = COLUMN_META[id]
 
   useEffect(() => {
@@ -53,9 +54,11 @@ export default function KanbanColumn({
     onStopAdding()
   }
 
+  // Enter / Esc leave the field (which also drops the iPhone keyboard); the
+  // blur handler does the single save, so nothing is ever added twice.
   function handleKeyDown(e) {
-    if (e.key === 'Enter') save()
-    if (e.key === 'Escape') { setNewTitle(''); setSelectedTagIds(new Set()); onStopAdding() }
+    if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+    if (e.key === 'Escape') { e.preventDefault(); cancelRef.current = true; e.currentTarget.blur() }
   }
 
   function toggleTag(tagId) {
@@ -71,7 +74,7 @@ export default function KanbanColumn({
   return (
     <div className="flex flex-col w-full md:self-start">
       {/* Header — sticky on mobile so status label stays visible while scrolling */}
-      <div className="sticky top-0 z-10 bg-white dark:bg-gray-950 md:bg-transparent md:static flex items-center gap-2 py-2 md:py-0 mb-2 md:mb-3 px-1">
+      <div className="sticky top-0 z-10 glass md:bg-transparent md:backdrop-blur-none md:static flex items-center gap-2 py-2 md:py-0 mb-2 md:mb-3 px-1">
         <span className={clsx('w-2 h-2 rounded-full shrink-0', meta.dot)} />
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
         <span className="text-xs text-gray-400 dark:text-gray-600 font-medium tabular-nums">{tasks.length}</span>
@@ -83,7 +86,7 @@ export default function KanbanColumn({
         className={clsx(
           'rounded-xl p-2 space-y-2 transition-colors duration-150',
           isOver && !dropIndicator
-            ? 'bg-purple-50/60 dark:bg-purple-950/20'
+            ? 'bg-accent-50/60 dark:bg-accent-950/20'
             : 'bg-gray-50/80 dark:bg-gray-900/40',
         )}
       >
@@ -113,7 +116,7 @@ export default function KanbanColumn({
         }}>
           <div className="overflow-hidden">
             <div className="pt-1">
-              <div className="bg-white dark:bg-gray-800 rounded-lg border-2 border-purple-300 dark:border-purple-700 px-3 py-2.5 shadow-sm">
+              <div className="bg-white dark:bg-gray-800 rounded-lg border-2 border-accent-300 dark:border-accent-700 px-3 py-2.5 shadow-sm">
                 <input
                   ref={inputRef}
                   type="text"
@@ -121,6 +124,11 @@ export default function KanbanColumn({
                   onChange={e => setNewTitle(e.target.value)}
                   onKeyDown={handleKeyDown}
                   onBlur={e => {
+                    if (cancelRef.current) {
+                      cancelRef.current = false
+                      setNewTitle(''); setSelectedTagIds(new Set()); onStopAdding()
+                      return
+                    }
                     if (e.currentTarget.parentElement?.parentElement?.parentElement?.contains(e.relatedTarget)) return
                     save()
                   }}
@@ -161,8 +169,8 @@ export default function KanbanColumn({
           onClick={onStartAdding}
           className={clsx(
             'mt-2 flex items-center justify-center gap-1.5 px-3 py-2 w-full rounded-lg',
-            'text-xs font-medium text-purple-600 dark:text-purple-400 border border-dashed border-purple-300 dark:border-purple-700',
-            'hover:bg-purple-50 dark:hover:bg-purple-950/40 hover:border-purple-400 dark:hover:border-purple-500',
+            'text-xs font-medium text-accent-600 dark:text-accent-400 border border-dashed border-accent-300 dark:border-accent-700',
+            'hover:bg-accent-50 dark:hover:bg-accent-950/40 hover:border-accent-400 dark:hover:border-accent-500',
             'transition-all duration-200 active:scale-95',
           )}
         >

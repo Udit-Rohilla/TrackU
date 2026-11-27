@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   DndContext, DragOverlay, closestCenter, pointerWithin, rectIntersection,
   PointerSensor, TouchSensor, useSensor, useSensors,
@@ -7,11 +8,14 @@ import {
 import { arrayMove } from '@dnd-kit/sortable'
 import clsx from 'clsx'
 import { supabase, withSessionRetry, touchTask } from '../lib/supabase'
-import { computeTimeLogged } from '../lib/time'
-import { sendNtfyNotification, getDeadlinePendingTasks, getOverduePendingTasks, getHourlyOverdueTasks, markHourlyOverdueNotified, pruneOverdueTimestamps, getRecurringNotifyTasks, markRecurringHourlyNotified } from '../lib/notifications'
+import { computeTimeLogged, doneAt } from '../lib/time'
 import KanbanColumn from '../components/board/KanbanColumn'
 import { TaskCardDisplay } from '../components/board/TaskCard'
 import TaskModal from '../components/tasks/TaskModal'
+import { useToast } from '../components/ui/toastContext'
+import { useOnResume } from '../hooks/useOnResume'
+import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
+import { useTick } from '../hooks/useTick'
 import SortableTagStrip from '../components/board/SortableTagStrip'
 
 const COLUMNS = [
@@ -50,6 +54,8 @@ function normalizeTasks(data = []) {
 }
 
 export default function BoardPage({ session }) {
+  const toast = useToast()
+  const nowMinute = useTick(60_000)
   const [tasks, setTasks]               = useState([])
   const [allTags, setAllTags]           = useState([])
   const [activeFilter, setActiveFilter] = useState(() => localStorage.getItem('tracku_board_default') || 'all')
@@ -65,7 +71,6 @@ export default function BoardPage({ session }) {
   const [addingToColumn, setAddingToColumn] = useState(null)
   const [editingTask, setEditingTask]   = useState(null)
   const [loading, setLoading]           = useState(true)
-  const [ntfyTopic, setNtfyTopic]       = useState('')
   const [newTag, setNewTag]             = useState(null)
   const tasksRef       = useRef(tasks)
   const indicatorRef   = useRef(null)
@@ -92,130 +97,62 @@ export default function BoardPage({ session }) {
   }
 
   useEffect(() => { tasksRef.current = tasks }, [tasks])
-  useEffect(() => { fetchTasks(); fetchTags(); fetchNtfyTopic() }, [])
+
+  // Deep links from the ⌘K palette / Dashboard: ?task=<id> opens a task,
+  // ?new=<title> quick-creates one in Not Started.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const handledParams = useRef('')
+  useEffect(() => {
+    if (loading) return
+    const key = searchParams.toString()
+    if (!key) { handledParams.current = ''; return }   // params cleared → allow the same link again
+    if (handledParams.current === key) return
+    handledParams.current = key
+    const taskId = searchParams.get('task')
+    const newTitle = searchParams.get('new')
+    if (taskId) {
+      const t = tasks.find(t => t.id === taskId)
+      if (t) setEditingTask(t)
+    } else if (newTitle?.trim()) {
+      handleAddTask('not_started', newTitle.trim())
+    } else if (searchParams.get('add')) {
+      setAddingToColumn('not_started')
+    }
+    setSearchParams({}, { replace: true })
+  }, [loading, searchParams])
+  useEffect(() => { fetchTasks(); fetchTags() }, [])
+  // Realtime drops while an iPhone PWA is backgrounded — resync on return.
+  useOnResume(() => fetchTasks())
 
   // Realtime sync — picks up changes made on other devices/sessions
   useEffect(() => {
-    const channel = supabase
-      .channel('tasks-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
-        const { data } = await supabase
-          .from('tasks')
-          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-          .eq('id', payload.new.id)
-          .single()
-        if (!data || data.archived) return
-        const [normalized] = normalizeTasks([data])
-        setTasks(prev => prev.some(t => t.id === normalized.id)
-          ? prev.map(t => t.id === normalized.id ? normalized : t)
-          : [normalized, ...prev]
-        )
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
-        const { data } = await supabase
-          .from('tasks')
-          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-          .eq('id', payload.new.id)
-          .single()
-        if (!data) return
-        if (data.archived) {
-          setTasks(prev => prev.filter(t => t.id !== data.id))
-        } else {
-          const [normalized] = normalizeTasks([data])
-          setTasks(prev => prev.some(t => t.id === normalized.id)
-            ? prev.map(t => t.id === normalized.id ? normalized : t)
-            : [normalized, ...prev]
-          )
+    // Realtime sync — picks up changes from other devices; refetches changed
+    // rows in batches (with tags + subtask counts).
+    return subscribeTasks('tasks-realtime', session.user.id, {
+      onRows: rows => setTasks(prev => {
+        let next = prev
+        for (const row of rows) {
+          if (row.archived) { next = next.filter(t => t.id !== row.id); continue }
+          const [normalized] = normalizeTasks([row])
+          next = next.some(t => t.id === normalized.id)
+            ? next.map(t => t.id === normalized.id && isNewer(normalized, t) ? normalized : t)
+            : [normalized, ...next]
         }
-      })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
-        setTasks(prev => prev.filter(t => t.id !== payload.old.id))
-      })
-      .subscribe()
-
-    return () => { supabase.removeChannel(channel) }
+        return next
+      }),
+      onDelete: id => setTasks(prev => prev.filter(t => t.id !== id)),
+    })
   }, [session.user.id])
 
-  useEffect(() => {
-    const id = setInterval(() => {
-      setTasks(prev => {
-        const hasActive = prev.some(t => t.isTimerActive)
-        if (!hasActive) return prev
-        return prev.map(t => t.isTimerActive ? { ...t, timeLoggedMs: computeTimeLogged(t) } : t)
-      })
-    }, 1_000)
-    return () => clearInterval(id)
-  }, [])
+  // Running timers tick inside their own <LiveTimer>; the board doesn't re-render per second.
+  // Stable callbacks so memoised cards skip re-rendering when the board does.
+  const holdRef = useRef(null)
+  useLayoutEffect(() => { holdRef.current = task => handleToggleHold(task) })
+  const onHoldStable = useCallback(task => holdRef.current(task), [])
 
-  useEffect(() => {
-    if (!ntfyTopic) return
-    async function checkDeadlines() {
-      for (const task of getDeadlinePendingTasks(tasksRef.current)) {
-        const diff = new Date(task.deadline).getTime() - Date.now()
-        const totalMins = Math.ceil(diff / 60_000)
-        const h = Math.floor(totalMins / 60)
-        const m = totalMins % 60
-        const timeStr = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`
-        const ok = await sendNtfyNotification(ntfyTopic, diff <= 0 ? 'Deadline just passed.' : `Due in ${timeStr}.`, task.title)
-        if (ok) {
-          await supabase.from('tasks').update({ deadline_notified: true }).eq('id', task.id)
-          setTasks(prev => prev.map(t => t.id === task.id ? { ...t, deadline_notified: true } : t))
-        }
-      }
-      for (const task of getOverduePendingTasks(tasksRef.current)) {
-        const ok = await sendNtfyNotification(ntfyTopic, `Overdue: ${task.title}`, 'This task is overdue — mark it done or reschedule.')
-        if (ok) {
-          await supabase.from('tasks').update({ deadline_overdue_notified: true }).eq('id', task.id)
-          setTasks(prev => prev.map(t => t.id === task.id ? { ...t, deadline_overdue_notified: true } : t))
-          markHourlyOverdueNotified(task.id)
-        }
-      }
-      // Recurring reminders — query recurring_history to know what's done today
-      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
-      const { data: histData } = await supabase
-        .from('recurring_history')
-        .select('task_id')
-        .eq('user_id', session.user.id)
-        .eq('was_completed', true)
-        .gte('completed_at', todayStart.toISOString())
-      const doneTodayIds = new Set((histData || []).map(h => h.task_id))
-      const now = new Date()
-      const nowMins = now.getHours() * 60 + now.getMinutes()
-      for (const task of getRecurringNotifyTasks(tasksRef.current, doneTodayIds)) {
-        const r = task.recurring_reminder_minutes
-        const isOverdue = nowMins >= r
-        let title, body
-        if (isOverdue) {
-          const overdueH = Math.floor((nowMins - r) / 60)
-          title = overdueH < 1 ? `Overdue: ${task.title}` : `Still overdue (${overdueH}h): ${task.title}`
-          body  = 'Mark this recurring task as done for today.'
-        } else {
-          const hoursUntil = Math.round((r - nowMins) / 60)
-          const dueAt = `${String(Math.floor(r / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}`
-          title = hoursUntil <= 1 ? `Due in ~1h: ${task.title}` : `Reminder in ${hoursUntil}h: ${task.title}`
-          body  = `Scheduled for ${dueAt}`
-        }
-        const ok = await sendNtfyNotification(ntfyTopic, title, body)
-        if (ok) markRecurringHourlyNotified(task.id, isOverdue)
-      }
-      pruneOverdueTimestamps(tasksRef.current)
-      for (const task of getHourlyOverdueTasks(tasksRef.current)) {
-        const overdueMs = Date.now() - new Date(task.deadline).getTime()
-        const h = Math.floor(overdueMs / 3_600_000)
-        const label = h >= 1 ? `${h}h overdue` : 'Just went overdue'
-        const ok = await sendNtfyNotification(ntfyTopic, `Still overdue: ${task.title}`, `${label} — mark it done or reschedule.`)
-        if (ok) markHourlyOverdueNotified(task.id)
-      }
-    }
-    checkDeadlines()
-    const id = setInterval(checkDeadlines, 60_000)
-    return () => clearInterval(id)
-  }, [ntfyTopic])
-
-  async function fetchNtfyTopic() {
-    const { data } = await supabase.from('user_settings').select('ntfy_topic').eq('user_id', session.user.id).maybeSingle()
-    if (data?.ntfy_topic) setNtfyTopic(data.ntfy_topic)
-  }
+  // Reminders (due soon / overdue / recurring) are sent by the server — see
+  // supabase/functions/send-reminders — so they arrive with the app closed
+  // and never twice from two devices.
 
   async function fetchTasks() {
     const { data } = await supabase
@@ -260,11 +197,9 @@ export default function BoardPage({ session }) {
   function handleTaskUpdate(updatedRaw) {
     const [normalized] = normalizeTasks([updatedRaw])
     setTasks(prev => prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t))
-    setEditingTask(prev => {
-      if (!prev) return prev
-      const tags = normalized.tags?.length ? normalized.tags : prev.tags
-      return { ...prev, ...normalized, tags }
-    })
+    // Every caller passes task_tags (DB row or the modal's optimistic tag list),
+    // so the normalized tags are authoritative — including "no tags".
+    setEditingTask(prev => (prev ? { ...prev, ...normalized } : prev))
   }
 
   async function handleModalClose() {
@@ -291,14 +226,21 @@ export default function BoardPage({ session }) {
       .insert({ user_id: session.user.id, title, status, position, ...timerUpdate })
       .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
       .single())
-    if (!data) return
+    if (!data) { toast("Couldn't create the task — check your connection", { tone: 'error' }); return }
     if (tagIds.length > 0) {
       await supabase.from('task_tags').insert(tagIds.map(tag_id => ({ task_id: data.id, tag_id })))
       touchTask(data.id)  // re-emit so other devices refetch with the tags attached
       const { data: fresh } = await supabase.from('tasks').select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)').eq('id', data.id).single()
-      if (fresh) { setTasks(prev => [normalizeTasks([fresh])[0], ...prev]); return }
+      if (fresh) { upsertTask(normalizeTasks([fresh])[0]); return }
     }
-    setTasks(prev => [normalizeTasks([data])[0], ...prev])
+    upsertTask(normalizeTasks([data])[0])
+  }
+
+  // Add or replace by id — the realtime INSERT echo may have added it already.
+  function upsertTask(task) {
+    setTasks(prev => prev.some(t => t.id === task.id)
+      ? prev.map(t => t.id === task.id ? task : t)
+      : [task, ...prev])
   }
 
   function handleFilterChange(id) {
@@ -384,13 +326,14 @@ export default function BoardPage({ session }) {
     return true
   })
 
-  const doneCutoff = new Date(Date.now() - 168 * 60 * 60 * 1000)
+  // Re-evaluated every minute so cards leave the Done column once they're 7 days old.
+  const doneCutoff = new Date(nowMinute - 168 * 60 * 60 * 1000)
 
   const tasksByStatus = {
     not_started: sortTaskList(filteredTasks.filter(t => t.status === 'not_started')),
     in_progress: sortTaskList(filteredTasks.filter(t => t.status === 'in_progress' || t.status === 'on_hold')),
     done:        sortTaskList(filteredTasks.filter(t =>
-      t.status === 'done' && t.updated_at && new Date(t.updated_at) >= doneCutoff
+      t.status === 'done' && doneAt(t) && new Date(doneAt(t)) >= doneCutoff
     )),
   }
 
@@ -517,7 +460,8 @@ export default function BoardPage({ session }) {
         : t.status === colId) && t.id !== active.id)
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
 
-    // Derive new position from indicator
+    // Derive new position from indicator. Returns null when two neighbours are
+    // too close to fit a whole number between them (the column then gets renumbered).
     const computePos = colTasks => {
       if (indicator?.beforeId) {
         const idx = colTasks.findIndex(t => t.id === indicator.beforeId)
@@ -525,19 +469,42 @@ export default function BoardPage({ session }) {
         if (idx > 0) {
           const a = colTasks[idx - 1].position ?? (idx * 1000)
           const b = colTasks[idx].position     ?? ((idx + 1) * 1000)
+          if (b - a < 2) return null
           return Math.round((a + b) / 2)
         }
       }
       return (colTasks[colTasks.length - 1]?.position ?? 0) + 1000
     }
 
+    // Snapshot for rollback if the server rejects the change (e.g. the token
+    // expired while the PWA was in the background and the retry also failed).
+    const snapshot = tasksRef.current
+    const failDrop = () => {
+      setTasks(snapshot)
+      toast("Couldn't move that task — check your connection", { tone: 'error' })
+      fetchTasks()
+    }
+
     if (isCrossColumn) {
       const now           = new Date()
       const targetColTasks = colTasksExcl(targetColId)
-      const newPosition    = computePos(targetColTasks)
+      let newPosition      = computePos(targetColTasks)
+      // No room between neighbours → renumber the target column around the drop.
+      let renumbered = null
+      if (newPosition === null) {
+        const idx = targetColTasks.findIndex(t => t.id === indicator.beforeId)
+        const order = [...targetColTasks.slice(0, idx), dragged, ...targetColTasks.slice(idx)]
+        renumbered = order
+          .map((t, i) => ({ id: t.id, position: (i + 1) * 1000, old: t.position }))
+          .filter(r => r.id !== dragged.id && r.position !== r.old)
+        newPosition = (idx + 1) * 1000
+      }
 
       let optimistic = {
         status: targetColId, position: newPosition,
+        // completed_at is set by the DB trigger; mirror it so the card stays in
+        // the Done column's 7-day window before the realtime echo arrives.
+        completed_at: targetColId === 'done' ? now.toISOString() : null,
         timer_started_at: dragged.timer_started_at,
         time_spent_seconds: dragged.time_spent_seconds || 0,
       }
@@ -554,8 +521,11 @@ export default function BoardPage({ session }) {
       }
 
       const updated = { ...dragged, ...optimistic }
+      const renumberMap = new Map((renumbered || []).map(r => [r.id, r.position]))
       setTasks(prev => {
-        const rest = prev.filter(t => t.id !== active.id)
+        const rest = prev
+          .filter(t => t.id !== active.id)
+          .map(t => renumberMap.has(t.id) ? { ...t, position: renumberMap.get(t.id) } : t)
         if (indicator?.beforeId) {
           const idx = rest.findIndex(t => t.id === indicator.beforeId)
           if (idx >= 0) return [...rest.slice(0, idx), updated, ...rest.slice(idx)]
@@ -569,17 +539,33 @@ export default function BoardPage({ session }) {
       } else if (dragged.status === 'in_progress' && dragged.timer_started_at) {
         dbUpdates.timer_started_at   = null
         dbUpdates.time_spent_seconds = optimistic.time_spent_seconds
-        supabase.from('time_logs').insert({
+      }
+      const { error } = await withSessionRetry(() => supabase.from('tasks').update(dbUpdates).eq('id', active.id))
+      if (error) { failDrop(); return }
+      // Log the finished timer session only once the task update has landed.
+      if (dbUpdates.timer_started_at === null && dragged.timer_started_at) {
+        const { error: logErr } = await withSessionRetry(() => supabase.from('time_logs').insert({
           task_id: dragged.id, user_id: dragged.user_id,
           started_at: dragged.timer_started_at, ended_at: now.toISOString(),
           duration_seconds: optimistic.time_spent_seconds - (dragged.time_spent_seconds || 0),
-        })
+        }))
+        if (logErr) console.error('time log failed:', logErr.message)
       }
-      await supabase.from('tasks').update(dbUpdates).eq('id', active.id)
+      if (renumbered?.length) {
+        const results = await Promise.all(renumbered.map(({ id, position }) =>
+          withSessionRetry(() => supabase.from('tasks').update({ position }).eq('id', id))))
+        if (results.some(r => r.error)) failDrop()
+      }
       return
     }
 
-    // Same-column reorder — runs whether over is a task or the column droppable area
+    // Same-column reorder — runs whether over is a task or the column droppable area.
+    // Only in Custom order: in Priority/Deadline/Date sorts the column's order
+    // is computed, so a manual position would be invisible.
+    if (!isCrossColumn && sortBy !== 'position') {
+      toast('Switch Sort to “Custom order” to reorder cards by hand')
+      return
+    }
     if (!isCrossColumn) {
       const fullCol = [...(targetColId === 'in_progress'
         ? tasks.filter(t => t.status === 'in_progress' || t.status === 'on_hold')
@@ -595,8 +581,12 @@ export default function BoardPage({ session }) {
 
       if (oldIdx !== -1 && newIdx !== -1 && oldIdx !== newIdx) {
         const reordered    = arrayMove(fullCol, oldIdx, newIdx)
-        const posUpdates   = reordered.map((t, i) => ({ id: t.id, position: (i + 1) * 1000 }))
         const withNewPos   = reordered.map((t, i) => ({ ...t, position: (i + 1) * 1000 }))
+        // Only write rows whose position actually changed — writing every row
+        // (including hidden old Done tasks) is wasteful and floods realtime.
+        const posUpdates   = withNewPos
+          .filter((t, i) => t.position !== reordered[i].position)
+          .map(t => ({ id: t.id, position: t.position }))
 
         // Apply positions immediately — no second setState needed
         setTasks(prev => [
@@ -606,9 +596,10 @@ export default function BoardPage({ session }) {
           ...withNewPos,
         ])
 
-        await Promise.all(posUpdates.map(({ id, position }) =>
-          supabase.from('tasks').update({ position }).eq('id', id)
+        const results = await Promise.all(posUpdates.map(({ id, position }) =>
+          withSessionRetry(() => supabase.from('tasks').update({ position }).eq('id', id))
         ))
+        if (results.some(r => r.error)) failDrop()
       }
     }
   }
@@ -623,7 +614,7 @@ export default function BoardPage({ session }) {
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-sm font-semibold text-gray-900 dark:text-white">Board</h1>
+          <h1 className="text-title text-gray-900 dark:text-white">Board</h1>
           <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium">
             {visibleCount} {visibleCount === 1 ? 'task' : 'tasks'}
           </span>
@@ -635,15 +626,15 @@ export default function BoardPage({ session }) {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search…"
-              className="pl-7 pr-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-purple-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-36 transition-all focus:w-48"
+              className="pl-7 pr-8 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-36 md:transition-[width] md:focus:w-48"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs">✕</button>
+              <button onClick={() => setSearchQuery('')} className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search">✕</button>
             )}
           </div>
           <button
             onClick={() => setAddingToColumn('not_started')}
-            className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-medium transition-all active:scale-95 shadow-sm hover:shadow-md whitespace-nowrap"
+            className="btn-primary whitespace-nowrap"
           >+ New task</button>
         </div>
       </div>
@@ -659,7 +650,7 @@ export default function BoardPage({ session }) {
               className={clsx(
                 'px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-all duration-200',
                 activeFilter === 'all'
-                  ? 'border-purple-600 text-purple-600 dark:text-purple-400'
+                  ? 'border-accent-600 text-accent-600 dark:text-accent-400'
                   : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200',
               )}
             >All</button>
@@ -688,7 +679,7 @@ export default function BoardPage({ session }) {
               className={clsx(
                 'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border font-medium transition-all',
                 sortBy !== 'position'
-                  ? 'border-purple-200 text-purple-600 bg-purple-50 dark:border-purple-800 dark:text-purple-400 dark:bg-purple-900/20'
+                  ? 'border-accent-200 text-accent-600 bg-accent-50 dark:border-accent-800 dark:text-accent-400 dark:bg-accent-900/20'
                   : 'border-gray-200 text-gray-500 dark:border-gray-700 dark:text-gray-400 hover:border-gray-300 hover:text-gray-600 dark:hover:border-gray-600 dark:hover:text-gray-300',
               )}
             >
@@ -711,11 +702,11 @@ export default function BoardPage({ session }) {
                       className={clsx(
                         'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
                         sortBy === o.id
-                          ? 'text-purple-600 dark:text-purple-400 font-medium'
+                          ? 'text-accent-600 dark:text-accent-400 font-medium'
                           : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
                       )}
                     >
-                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-purple-600 dark:text-purple-400' : 'opacity-0')}>✓</span>
+                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
                       {o.label}
                     </button>
                   ))}
@@ -731,7 +722,7 @@ export default function BoardPage({ session }) {
               className={clsx(
                 'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border font-medium transition-all',
                 priorityFilter !== 'all'
-                  ? 'border-purple-200 text-purple-600 bg-purple-50 dark:border-purple-800 dark:text-purple-400 dark:bg-purple-900/20'
+                  ? 'border-accent-200 text-accent-600 bg-accent-50 dark:border-accent-800 dark:text-accent-400 dark:bg-accent-900/20'
                   : 'border-gray-200 text-gray-500 dark:border-gray-700 dark:text-gray-400 hover:border-gray-300 hover:text-gray-600 dark:hover:border-gray-600 dark:hover:text-gray-300',
               )}
             >
@@ -751,11 +742,11 @@ export default function BoardPage({ session }) {
                       className={clsx(
                         'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
                         priorityFilter === o.id
-                          ? 'text-purple-600 dark:text-purple-400 font-medium'
+                          ? 'text-accent-600 dark:text-accent-400 font-medium'
                           : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
                       )}
                     >
-                      <span className={clsx('w-3 text-center', priorityFilter === o.id ? 'text-purple-600 dark:text-purple-400' : 'opacity-0')}>✓</span>
+                      <span className={clsx('w-3 text-center', priorityFilter === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
                       {o.label}
                     </button>
                   ))}
@@ -794,7 +785,7 @@ export default function BoardPage({ session }) {
                 tasks={tasksByStatus[col.id]}
                 onAddTask={handleAddTask}
                 onCardClick={setEditingTask}
-                onHold={handleToggleHold}
+                onHold={onHoldStable}
                 isAdding={addingToColumn === col.id}
                 onStartAdding={() => setAddingToColumn(col.id)}
                 onStopAdding={() => setAddingToColumn(null)}

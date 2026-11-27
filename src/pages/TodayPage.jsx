@@ -1,10 +1,14 @@
-import { useState, useEffect, useRef } from 'react'
-import { format, isToday, isBefore, startOfDay, endOfDay } from 'date-fns'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { format, isToday, isBefore, endOfDay } from 'date-fns'
 import clsx from 'clsx'
 import { supabase, recoverSession, withSessionRetry } from '../lib/supabase'
 import { computeTimeLogged } from '../lib/time'
 import { TaskCardDisplay } from '../components/board/TaskCard'
 import TaskModal from '../components/tasks/TaskModal'
+import { useToast } from '../components/ui/toastContext'
+import { useToday } from '../hooks/useToday'
+import { useOnResume } from '../hooks/useOnResume'
+import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 
 function normalizeTasks(data = []) {
   return data.map(task => ({
@@ -64,6 +68,22 @@ function sortTaskList(list, sortBy) {
   return list
 }
 
+// Memoised row: re-renders only when its own task changes.
+const TodayCard = memo(function TodayCard({ task, onOpen, onHold }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(task)}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(task) } }}
+      className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+    >
+      {/* The display only shows the hold button for in-progress / on-hold tasks. */}
+      <TaskCardDisplay task={task} onHold={onHold} />
+    </div>
+  )
+})
+
 export default function TodayPage({ session }) {
   const [tasks, setTasks]               = useState([])
   const [allTags, setAllTags]           = useState([])
@@ -78,59 +98,48 @@ export default function TodayPage({ session }) {
   const [sortOpen, setSortOpen]         = useState(false)
   const [filterOpen, setFilterOpen]     = useState(false)
   const addInputRef = useRef(null)
+  const addingRef   = useRef(false)
+  const fetchSeq    = useRef(0)
+  const toast = useToast()
+  const today = useToday()                 // re-renders sections at midnight
+  useOnResume(() => fetchData())           // realtime drops while backgrounded
+
+  // A saved tag filter for a tag that no longer exists would hide everything.
+  useEffect(() => {
+    if (!loading && tagFilter !== 'all' && !allTags.some(t => t.id === tagFilter)) setTagFilter('all')
+  }, [loading, allTags, tagFilter])
 
   useEffect(() => { if (addingTask) addInputRef.current?.focus() }, [addingTask])
 
-  useEffect(() => {
-    fetchData()
-    const id = setInterval(() => {
-      setTasks(prev => {
-        if (!prev.some(t => t.isTimerActive)) return prev
-        return prev.map(t => t.isTimerActive ? { ...t, timeLoggedMs: computeTimeLogged(t) } : t)
-      })
-    }, 1_000)
-    return () => clearInterval(id)
-  }, [])
+  // Running timers tick inside their own <LiveTimer>, not by re-rendering the page.
+  useEffect(() => { fetchData() }, [])
+
+  // Stable handlers so memoised cards don't re-render on every page render.
+  const holdRef = useRef(null)
+  useLayoutEffect(() => { holdRef.current = task => handleToggleHold(task) })
+  const onHoldStable = useCallback(task => holdRef.current(task), [])
+  const onOpenStable = useCallback(task => setEditingTask(task), [])
 
   useEffect(() => {
-    const channel = supabase
-      .channel('today-tasks-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
-        const { data } = await supabase
-          .from('tasks')
-          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-          .eq('id', payload.new.id)
-          .single()
-        if (!data || data.archived || data.status === 'done') return
-        const [normalized] = normalizeTasks([data])
-        setTasks(prev => prev.some(t => t.id === normalized.id) ? prev.map(t => t.id === normalized.id ? normalized : t) : [...prev, normalized])
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, async payload => {
-        const { data } = await supabase
-          .from('tasks')
-          .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-          .eq('id', payload.new.id)
-          .single()
-        if (!data || data.archived) {
-          setTasks(prev => prev.filter(t => t.id !== payload.new.id))
-          return
+    return subscribeTasks('today-tasks-realtime', session.user.id, {
+      onRows: rows => setTasks(prev => {
+        let next = prev
+        for (const row of rows) {
+          if (row.archived || row.status === 'done') { next = next.filter(t => t.id !== row.id); continue }
+          const [normalized] = normalizeTasks([row])
+          // Added if new here (e.g. reopened from Done on another device).
+          next = next.some(t => t.id === normalized.id)
+            ? next.map(t => t.id === normalized.id && isNewer(normalized, t) ? normalized : t)
+            : [...next, normalized]
         }
-        const [normalized] = normalizeTasks([data])
-        if (normalized.status === 'done') {
-          setTasks(prev => prev.filter(t => t.id !== normalized.id))
-        } else {
-          setTasks(prev => prev.some(t => t.id === normalized.id) ? prev.map(t => t.id === normalized.id ? normalized : t) : prev)
-        }
-      })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks', filter: `user_id=eq.${session.user.id}` }, payload => {
-        setTasks(prev => prev.filter(t => t.id !== payload.old.id))
-      })
-      .subscribe()
-
-    return () => { supabase.removeChannel(channel) }
+        return next
+      }),
+      onDelete: id => setTasks(prev => prev.filter(t => t.id !== id)),
+    })
   }, [session.user.id])
 
   async function fetchData() {
+    const reqId = ++fetchSeq.current
     const [{ data: taskData }, { data: tagData }] = await Promise.all([
       supabase
         .from('tasks')
@@ -140,6 +149,7 @@ export default function TodayPage({ session }) {
         .order('deadline', { ascending: true, nullsLast: true }),
       supabase.from('tags').select('*').order('position', { ascending: true, nullsFirst: false }).order('name'),
     ])
+    if (reqId !== fetchSeq.current) return      // a newer fetch is on its way
     setTasks(normalizeTasks((taskData || []).filter(t => t.archived !== true)))
     setAllTags(tagData || [])
     setLoading(false)
@@ -148,6 +158,10 @@ export default function TodayPage({ session }) {
   async function handleAddTask() {
     const title = newTitle.trim()
     if (!title) { setAddingTask(false); return }
+    // Enter and the keyboard-dismiss blur can both fire — only one insert.
+    if (addingRef.current) return
+    addingRef.current = true
+    setNewTitle('')
     const colTasks = tasks.filter(t => t.status === 'not_started')
     const minPos   = colTasks.length ? Math.min(...colTasks.map(t => t.position ?? 0)) : 0
     const position = minPos - 1000
@@ -159,19 +173,22 @@ export default function TodayPage({ session }) {
       await recoverSession()
       ;({ data, error } = await supabase.from('tasks').insert(payload).select(sel).single())
     }
-    if (data) setTasks(prev => [normalizeTasks([data])[0], ...prev])
-    setNewTitle('')
+    addingRef.current = false
+    if (!data) {
+      setNewTitle(title)   // give the text back so nothing is lost
+      toast("Couldn't add the task — check your connection", { tone: 'error' })
+      return
+    }
+    const [created] = normalizeTasks([data])
+    setTasks(prev => prev.some(t => t.id === created.id) ? prev : [created, ...prev])
     setAddingTask(false)
   }
 
   function handleTaskUpdate(updatedRaw) {
     const [normalized] = normalizeTasks([updatedRaw])
     setTasks(prev => prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t))
-    setEditingTask(prev => {
-      if (!prev) return prev
-      const tags = normalized.tags?.length ? normalized.tags : prev.tags
-      return { ...prev, ...normalized, tags }
-    })
+    // The modal always sends task_tags, so normalized tags are authoritative (even when empty).
+    setEditingTask(prev => (prev ? { ...prev, ...normalized } : prev))
   }
 
   async function handleModalClose() {
@@ -244,7 +261,7 @@ export default function TodayPage({ session }) {
     localStorage.setItem('tracku_today_tag', id)
   }
 
-  const today = startOfDay(new Date())
+  // `today` comes from useToday() so the sections roll over at midnight.
 
   const filtered = tasks.filter(t => {
     if (searchQuery) {
@@ -280,7 +297,7 @@ export default function TodayPage({ session }) {
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-sm font-semibold text-gray-900 dark:text-white">Today</h1>
+          <h1 className="text-title text-gray-900 dark:text-white">Today</h1>
           <span className="text-xs text-gray-400 dark:text-gray-500 font-medium">{format(new Date(), 'MMM d')}</span>
           <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium">
             {totalCount} {totalCount === 1 ? 'task' : 'tasks'}
@@ -293,15 +310,15 @@ export default function TodayPage({ session }) {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search…"
-              className="pl-7 pr-3 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-purple-400 text-gray-900 dark:text-white placeholder-gray-400 w-40 transition-all focus:w-52"
+              className="pl-7 pr-8 py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 w-40 md:transition-[width] md:focus:w-52"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs">✕</button>
+              <button onClick={() => setSearchQuery('')} className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search">✕</button>
             )}
           </div>
           <button
             onClick={() => setAddingTask(true)}
-            className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-medium transition-all active:scale-95 shadow-sm hover:shadow-md whitespace-nowrap"
+            className="btn-primary whitespace-nowrap"
           >+ New Task</button>
         </div>
       </div>
@@ -316,7 +333,7 @@ export default function TodayPage({ session }) {
               className={clsx(
                 'px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-all duration-200',
                 tagFilter === 'all'
-                  ? 'border-purple-600 text-purple-600 dark:text-purple-400'
+                  ? 'border-accent-600 text-accent-600 dark:text-accent-400'
                   : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200',
               )}
             >All</button>
@@ -327,7 +344,7 @@ export default function TodayPage({ session }) {
                 className={clsx(
                   'px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-all duration-200',
                   tagFilter === tag.id
-                    ? 'border-purple-600 text-purple-600 dark:text-purple-400'
+                    ? 'border-accent-600 text-accent-600 dark:text-accent-400'
                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200',
                 )}
               >
@@ -348,7 +365,7 @@ export default function TodayPage({ session }) {
               className={clsx(
                 'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border font-medium transition-all',
                 sortActive
-                  ? 'border-purple-200 text-purple-600 bg-purple-50 dark:border-purple-800 dark:text-purple-400 dark:bg-purple-900/20'
+                  ? 'border-accent-200 text-accent-600 bg-accent-50 dark:border-accent-800 dark:text-accent-400 dark:bg-accent-900/20'
                   : 'border-gray-200 text-gray-500 dark:border-gray-700 dark:text-gray-400 hover:border-gray-300 hover:text-gray-600 dark:hover:border-gray-600 dark:hover:text-gray-300',
               )}
             >
@@ -366,11 +383,11 @@ export default function TodayPage({ session }) {
                       className={clsx(
                         'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
                         sortBy === o.id
-                          ? 'text-purple-600 dark:text-purple-400 font-medium'
+                          ? 'text-accent-600 dark:text-accent-400 font-medium'
                           : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
                       )}
                     >
-                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-purple-600 dark:text-purple-400' : 'opacity-0')}>✓</span>
+                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
                       {o.label}
                     </button>
                   ))}
@@ -386,7 +403,7 @@ export default function TodayPage({ session }) {
               className={clsx(
                 'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border font-medium transition-all',
                 filterActive
-                  ? 'border-purple-200 text-purple-600 bg-purple-50 dark:border-purple-800 dark:text-purple-400 dark:bg-purple-900/20'
+                  ? 'border-accent-200 text-accent-600 bg-accent-50 dark:border-accent-800 dark:text-accent-400 dark:bg-accent-900/20'
                   : 'border-gray-200 text-gray-500 dark:border-gray-700 dark:text-gray-400 hover:border-gray-300 hover:text-gray-600 dark:hover:border-gray-600 dark:hover:text-gray-300',
               )}
             >
@@ -404,11 +421,11 @@ export default function TodayPage({ session }) {
                       className={clsx(
                         'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
                         priorityFilter === o.id
-                          ? 'text-purple-600 dark:text-purple-400 font-medium'
+                          ? 'text-accent-600 dark:text-accent-400 font-medium'
                           : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
                       )}
                     >
-                      <span className={clsx('w-3 text-center', priorityFilter === o.id ? 'text-purple-600 dark:text-purple-400' : 'opacity-0')}>✓</span>
+                      <span className={clsx('w-3 text-center', priorityFilter === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
                       {o.label}
                     </button>
                   ))}
@@ -425,7 +442,7 @@ export default function TodayPage({ session }) {
         <div className="max-w-2xl mx-auto space-y-8">
 
           {addingTask && (
-            <div className="animate-fade-up bg-white dark:bg-gray-800 rounded-xl border-2 border-purple-300 dark:border-purple-700 px-4 py-3 shadow-sm">
+            <div className="animate-fade-up bg-white dark:bg-gray-800 rounded-xl border-2 border-accent-300 dark:border-accent-700 px-4 py-3 shadow-sm">
               <input
                 ref={addInputRef}
                 value={newTitle}
@@ -470,12 +487,7 @@ export default function TodayPage({ session }) {
                   ) : (
                     <div className="space-y-2">
                       {sectionTasks.map(task => (
-                        <div key={task.id} onClick={() => setEditingTask(task)} className="cursor-pointer">
-                          <TaskCardDisplay
-                            task={task}
-                            onHold={(task.status === 'in_progress' || task.status === 'on_hold') ? () => handleToggleHold(task) : undefined}
-                          />
-                        </div>
+                        <TodayCard key={task.id} task={task} onOpen={onOpenStable} onHold={onHoldStable} />
                       ))}
                     </div>
                   )}

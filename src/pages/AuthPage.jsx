@@ -28,7 +28,7 @@ export default function AuthPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 px-4">
-      <div className="w-full max-w-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-8">
+      <div className="glass w-full max-w-sm border border-gray-200 dark:border-gray-800 rounded-2xl p-8 shadow-xl">
         <h1 className="text-xl font-medium text-gray-900 dark:text-white mb-1">TrackU</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
           {isSignUp ? 'Create your account' : 'Welcome back'}
@@ -47,7 +47,7 @@ export default function AuthPage() {
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
-            className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-purple-400"
+            className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-accent-400"
           />
           <input
             type="password"
@@ -55,12 +55,12 @@ export default function AuthPage() {
             value={password}
             onChange={e => setPassword(e.target.value)}
             required
-            className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-purple-400"
+            className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-accent-400"
           />
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors disabled:opacity-50"
+            className="w-full py-2 text-sm font-medium bg-accent-600 hover:bg-accent-700 text-white rounded-lg transition-colors disabled:opacity-50"
           >
             {loading ? 'Please wait...' : isSignUp ? 'Create account' : 'Sign in'}
           </button>
@@ -89,7 +89,7 @@ export default function AuthPage() {
           {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
           <button
             onClick={() => setIsSignUp(!isSignUp)}
-            className="text-purple-600 hover:underline"
+            className="text-accent-600 hover:underline"
           >
             {isSignUp ? 'Sign in' : 'Sign up'}
           </button>

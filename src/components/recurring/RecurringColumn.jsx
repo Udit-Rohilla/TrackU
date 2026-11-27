@@ -4,7 +4,7 @@ import RecurringCard from './RecurringCard'
 
 const COLUMN_META = {
   daily:   { dot: 'bg-blue-400' },
-  weekly:  { dot: 'bg-purple-500' },
+  weekly:  { dot: 'bg-accent-500' },
   monthly: { dot: 'bg-amber-400' },
   yearly:  { dot: 'bg-green-500' },
 }
@@ -63,7 +63,7 @@ export default function RecurringColumn({ type, label, tasks, onMarkDone, onCard
         }}>
           <div className="overflow-hidden">
             <div className="pb-1">
-              <div className="bg-white dark:bg-gray-800 rounded-xl border-2 border-purple-300 dark:border-purple-700 px-3 py-2.5 shadow-sm">
+              <div className="bg-white dark:bg-gray-800 rounded-xl border-2 border-accent-300 dark:border-accent-700 px-3 py-2.5 shadow-sm">
                 <input
                   ref={inputRef}
                   type="text"
@@ -87,8 +87,8 @@ export default function RecurringColumn({ type, label, tasks, onMarkDone, onCard
           onClick={onStartAdding}
           className={clsx(
             'mt-3 flex items-center justify-center gap-1.5 px-3 py-2 w-full rounded-lg',
-            'text-xs font-medium text-purple-600 dark:text-purple-400 border border-dashed border-purple-300 dark:border-purple-700',
-            'hover:bg-purple-50 dark:hover:bg-purple-950/40 hover:border-purple-400 dark:hover:border-purple-500',
+            'text-xs font-medium text-accent-600 dark:text-accent-400 border border-dashed border-accent-300 dark:border-accent-700',
+            'hover:bg-accent-50 dark:hover:bg-accent-950/40 hover:border-accent-400 dark:hover:border-accent-500',
             'transition-all duration-200 active:scale-95',
           )}
         >

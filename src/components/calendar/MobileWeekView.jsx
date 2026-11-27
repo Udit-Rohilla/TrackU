@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { format, startOfDay, isSameDay } from 'date-fns'
 import clsx from 'clsx'
 import { getDayData } from '../../hooks/useCalendarData'
@@ -25,7 +25,7 @@ const DAY_SHADES = [
 
 const TYPE_DOT = {
   overdue:   'bg-red-400',
-  deadline:  'bg-purple-500',
+  deadline:  'bg-accent-500',
   recurring: 'bg-amber-400',
   completed: 'bg-green-400',
 }
@@ -43,6 +43,7 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
   const [addingDay, setAddingDay]   = useState(null)
   const [newTitle, setNewTitle]     = useState('')
   const [saving, setSaving]         = useState(false)
+  const savingRef = useRef(false)
 
   function toggle(i) {
     setExpanded(prev => {
@@ -55,11 +56,16 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
   async function submitTask(day) {
     const title = newTitle.trim()
     if (!title) { setAddingDay(null); return }
+    // Enter disables the input, which can blur it and call this again — only one insert.
+    if (savingRef.current) return
+    savingRef.current = true
     setSaving(true)
-    await onAddTask(day, title)
     setNewTitle('')
-    setAddingDay(null)
+    const ok = await onAddTask(day, title)
+    savingRef.current = false
     setSaving(false)
+    if (ok === false) { setNewTitle(title); return }   // keep the text so it can be retried
+    setAddingDay(null)
   }
 
   return (
@@ -158,7 +164,7 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
                 {/* Add task row */}
                 {addingDay === i ? (
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="w-2 h-2 rounded-full bg-purple-400 shrink-0" />
+                    <span className="w-2 h-2 rounded-full bg-accent-400 shrink-0" />
                     <input
                       autoFocus
                       value={newTitle}
@@ -170,13 +176,13 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
                       onBlur={() => submitTask(day)}
                       disabled={saving}
                       placeholder="Task title…"
-                      className="flex-1 bg-transparent text-sm font-medium text-gray-800 dark:text-gray-100 placeholder-gray-400/60 dark:placeholder-gray-600 outline-none border-b border-purple-400/60 pb-0.5"
+                      className="flex-1 bg-transparent text-sm font-medium text-gray-800 dark:text-gray-100 placeholder-gray-400/60 dark:placeholder-gray-600 outline-none border-b border-accent-400/60 pb-0.5"
                     />
                   </div>
                 ) : (
                   <button
                     onClick={() => { setAddingDay(i); setNewTitle('') }}
-                    className="mt-1 flex items-center gap-2 text-sm text-gray-400/70 dark:text-gray-600 hover:text-purple-500 dark:hover:text-purple-400 transition-colors active:opacity-60"
+                    className="mt-1 flex items-center gap-2 text-sm text-gray-400/70 dark:text-gray-600 hover:text-accent-500 dark:hover:text-accent-400 transition-colors active:opacity-60"
                   >
                     <span className="text-base leading-none">+</span>
                     <span>Add task</span>

@@ -52,3 +52,63 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ───────────────────────── Design system ─────────────────────────
+   One card style, the panel surface and the primary CTA.
+   Pages compose these instead of re-inventing borders/shadows.        */
+@layer components {
+  /* The only card style in the app */
+  .card {
+    @apply rounded-xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]
+           dark:border-white/10 dark:bg-gray-900;
+  }
+
+  /* Small uppercase label above values / section headings */
+  .eyebrow {
+    @apply font-mono text-label uppercase text-gray-400 dark:text-gray-500;
+  }
+
+  /* Panel surface for the sidebar and main area */
+  .glass {
+    @apply bg-white dark:bg-gray-950;
+  }
+
+  /* Primary button. With .cta-win the label swaps to the payoff on hover. */
+  .btn-primary {
+    @apply relative inline-flex items-center justify-center gap-1.5 overflow-hidden rounded-lg
+           bg-gray-900 px-3.5 py-1.5 text-meta font-medium text-white shadow-sm
+           transition-all duration-200 ease-out
+           hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.98]
+           dark:bg-white dark:text-gray-900;
+  }
+  .cta-win .cta-default,
+  .cta-win .cta-hover {
+    @apply inline-flex items-center gap-1.5 transition-all duration-200 ease-out;
+  }
+  .cta-win .cta-hover {
+    @apply absolute inset-0 justify-center translate-y-full opacity-0;
+  }
+  .cta-win:hover .cta-default,
+  .cta-win:focus-visible .cta-default {
+    @apply -translate-y-full opacity-0;
+  }
+  .cta-win:hover .cta-hover,
+  .cta-win:focus-visible .cta-hover {
+    @apply translate-y-0 opacity-100;
+  }
+  .cta-win:hover {
+    @apply bg-accent-600 text-white shadow-[0_6px_20px_-6px_rgba(124,58,237,0.55)] dark:bg-accent-500;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white/70 px-2.5 py-1.5
+           text-meta font-medium text-gray-600 transition-colors
+           hover:border-gray-300 hover:text-gray-900
+           dark:border-white/10 dark:bg-white/5 dark:text-gray-300 dark:hover:text-white;
+  }
+}
+
+/* Neutral backdrop the sidebar + main panels float on */
+body {
+  @apply bg-gray-100 dark:bg-black;
+}

@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
+import { useIsDesktop } from '../hooks/useMediaQuery'
 import { format, addMonths, subMonths, addWeeks, subWeeks, startOfWeek, endOfWeek, startOfDay, isSameDay } from 'date-fns'
 import clsx from 'clsx'
 import { supabase } from '../lib/supabase'
@@ -24,6 +25,7 @@ const STATUS_FILTERS = [
 
 export default function CalendarPage({ session }) {
   const { tasks, allTags, loading, handleTaskUpdate, addTask } = useCalendarData(session)
+  const isDesktop = useIsDesktop()
 
   const [viewMode, setViewMode]       = useState(localStorage.getItem('tracku_calendar_view') || 'week')
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -41,7 +43,9 @@ export default function CalendarPage({ session }) {
     () => localStorage.getItem('tracku_cal_status') || 'all'
   )
 
-  const filteredTasks = tasks.filter(t => {
+  // Memoised so the calendar's per-day index (keyed on this array) is reused
+  // across renders instead of rebuilt on every click.
+  const filteredTasks = useMemo(() => tasks.filter(t => {
     if (t._isHistory) {
       // Virtual history entries: only filter by recurring/status; skip tag filter
       if (recurringFilter === 'one_time') return false
@@ -58,7 +62,7 @@ export default function CalendarPage({ session }) {
       if (!isOverdue) return false
     }
     return true
-  })
+  }), [tasks, tagFilter, recurringFilter, statusFilter])
 
   function goBack() {
     setSelectedDate(null)
@@ -94,11 +98,9 @@ export default function CalendarPage({ session }) {
 
   function handleInspectorUpdate(updatedRaw) {
     handleTaskUpdate(updatedRaw)
-    setInspectedTask(prev => {
-      if (!prev) return prev
-      const tags = updatedRaw.tags?.length ? updatedRaw.tags : prev.tags
-      return { ...prev, ...updatedRaw, tags }
-    })
+    // Rebuild tags from task_tags (always sent by the modal), so removing the last tag sticks.
+    const tags = (updatedRaw.task_tags || []).map(tt => tt.tags).filter(Boolean)
+    setInspectedTask(prev => (prev ? { ...prev, ...updatedRaw, tags } : prev))
   }
 
   async function handleInspectorClose() {
@@ -384,13 +386,15 @@ export default function CalendarPage({ session }) {
       {/* Body */}
       <div className="flex flex-1 overflow-hidden">
 
-        {/* Mobile: vertical agenda (week) or month grid */}
-        <div className={clsx(
+        {/* Mobile: vertical agenda (week) or month grid — only mounted on phones */}
+        {!isDesktop && <div className={clsx(
           'flex md:hidden flex-1 overflow-hidden flex-col',
           viewMode === 'week' ? 'bg-[#EBEBEB] dark:bg-[#1A1A1A]' : 'bg-gray-50 dark:bg-gray-950',
         )}>
           {viewMode === 'week' ? (
             <MobileWeekView
+              // Fresh expand/add state for each week (indexes 0–6 mean different days per week).
+              key={format(startOfWeek(currentDate), 'yyyy-MM-dd')}
               currentDate={currentDate}
               tasks={filteredTasks}
               onTaskClick={handleTaskClick}
@@ -402,18 +406,20 @@ export default function CalendarPage({ session }) {
               tasks={filteredTasks}
               selectedDate={selectedDate}
               onDateClick={handleDateClick}
+              variant="mobile"
             />
           )}
-        </div>
+        </div>}
 
-        {/* Desktop: original views */}
-        <div className="hidden md:flex flex-1 overflow-hidden min-w-0">
+        {/* Desktop: original views — only mounted on desktop */}
+        {isDesktop && <div className="flex flex-1 overflow-hidden min-w-0">
           {viewMode === 'month' ? (
             <MonthView
               currentDate={currentDate}
               tasks={filteredTasks}
               selectedDate={selectedDate}
               onDateClick={handleDateClick}
+              variant="desktop"
             />
           ) : (
             <WeekView
@@ -422,7 +428,7 @@ export default function CalendarPage({ session }) {
               onTaskClick={handleTaskClick}
             />
           )}
-        </div>
+        </div>}
 
         {selectedDate && viewMode === 'month' && !inspectedTask && (
           <DayPanel
@@ -475,7 +481,7 @@ export default function CalendarPage({ session }) {
               key={v}
               onClick={() => handleViewChange(v)}
               className={clsx(
-                'px-3.5 py-2 rounded-xl text-xs font-semibold capitalize transition-all',
+                'px-4 min-h-[40px] rounded-xl text-xs font-semibold capitalize transition-colors',
                 viewMode === v
                   ? 'bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-900 shadow-sm'
                   : 'text-gray-600 dark:text-gray-400',
