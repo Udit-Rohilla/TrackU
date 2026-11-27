@@ -6,6 +6,7 @@ import App from './App.jsx'
 import { ToastProvider } from './components/ui/Toast'
 import { DialogProvider } from './components/ui/Dialog'
 import { applyTheme } from './lib/appearance'
+import '@fontsource-variable/geist'
 import './index.css'
 
 // Pages move onto React Query in later phases; these defaults apply as they do.
