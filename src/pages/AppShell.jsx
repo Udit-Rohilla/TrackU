@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Routes, Route, NavLink } from 'react-router-dom'
+import { Routes, Route, NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search,
 } from 'lucide-react'
@@ -12,6 +12,7 @@ import SettingsPage from './SettingsPage'
 import CommandPalette from '../components/CommandPalette'
 import Pressable from '../components/ui/Pressable'
 import * as m from 'motion/react-m'
+import { AnimatePresence } from 'motion/react'
 import { spring } from '../lib/motion'
 import { supabase } from '../lib/supabase'
 
@@ -78,6 +79,7 @@ function SideLink({ to, label, icon: Icon }) {
 export default function AppShell({ session }) {
   const initials = session.user.email?.slice(0, 2).toUpperCase()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const location = useLocation()
 
   // The server sends reminders at your local time, so it needs this device's
   // time zone. Write it only when it changed (e.g. after travelling).
@@ -150,6 +152,15 @@ export default function AppShell({ session }) {
       </aside>
 
       <main className="glass flex-1 overflow-hidden flex flex-col pb-nav-safe md:rounded-2xl md:border md:border-gray-200/70 md:dark:border-white/10 md:shadow-sm">
+          {/* Each page fades in when you switch to it (no exit → no double render). */}
+          <m.div
+            key={location.pathname}
+            className="flex-1 min-h-0 flex flex-col"
+            // Opacity only: a transform here would break position:fixed sheets inside pages.
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+          >
           <Routes>
             <Route path="/" element={<BoardPage session={session} />} />
             <Route path="/today" element={<TodayPage session={session} />} />
@@ -158,6 +169,7 @@ export default function AppShell({ session }) {
             <Route path="/calendar" element={<CalendarPage session={session} />} />
             <Route path="/settings" element={<SettingsPage session={session} />} />
           </Routes>
+          </m.div>
       </main>
 
       {/* Mobile bottom nav */}
@@ -192,7 +204,7 @@ export default function AppShell({ session }) {
         </div>
       </nav>
 
-      {paletteOpen && <CommandPalette session={session} onClose={() => setPaletteOpen(false)} />}
+      <AnimatePresence>{paletteOpen && <CommandPalette key="palette" session={session} onClose={() => setPaletteOpen(false)} />}</AnimatePresence>
     </div>
   )
 }

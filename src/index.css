@@ -112,3 +112,21 @@ body {
 body {
   @apply bg-gray-100 dark:bg-black;
 }
+
+/* ── Press feedback ─────────────────────────────────────────────────────────
+   Every control with an `active:scale-*` class (and .btn-primary): presses in
+   fast, releases with a small spring overshoot (cubic-bezier past 1), like iOS.
+   Only the transform gets the springy timing — colours keep a quick 150ms fade.
+   Unlayered so it wins over `transition-all duration-200` utilities. */
+[class*="active:scale"], .btn-primary {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+  transition-duration: 0.15s, 0.15s, 0.15s, 0.15s, 0.15s, 0.34s;
+  transition-timing-function: ease, ease, ease, ease, ease, cubic-bezier(0.25, 1.55, 0.5, 1);
+}
+[class*="active:scale"]:active, .btn-primary:active {
+  transition-duration: 0.15s, 0.15s, 0.15s, 0.15s, 0.15s, 0.08s;
+  transition-timing-function: ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="active:scale"]:active, .btn-primary:active { transform: none !important; }
+}

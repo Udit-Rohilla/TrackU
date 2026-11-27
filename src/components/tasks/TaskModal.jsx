@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import clsx from 'clsx'
 import { supabase, recoverSession, touchTask, withSessionRetry } from '../../lib/supabase'
 import { useToast } from '../ui/toastContext'
+import { useSheet } from '../../hooks/useSheet'
 import { defaultRecurrenceConfig } from '../../lib/recurrence'
 import {
   DndContext, PointerSensor, TouchSensor,
@@ -80,20 +81,11 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     if (el && panelRef.current?.contains(el) && typeof el.blur === 'function') el.blur()
   }
 
-  function closeWithAnimation() {
-    flushFocusedField()
-    const panel = panelRef.current
-    if (!panel) { onClose(); return }
-    panel.style.animation = 'none'
-    panel.getBoundingClientRect()  // force reflow so browser commits translateY(0) before transition starts
-    panel.style.transition = 'transform 0.26s cubic-bezier(0.4, 0, 1, 1)'
-    panel.style.transform  = 'translateY(110%)'
-    if (backdropRef.current) {
-      backdropRef.current.style.transition = 'opacity 0.26s ease'
-      backdropRef.current.style.opacity    = '0'
-    }
-    setTimeout(onClose, 240)
-  }
+  const { close: closeWithAnimation } = useSheet({
+    panelRef, backdropRef, scrollRef,
+    onClose: () => onCloseRef.current(),
+    beforeClose: flushFocusedField,
+  })
 
   useEffect(() => {
     fetchSubtasks()
@@ -129,92 +121,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     }
   }, [])
 
-  // Swipe-to-close: native listeners so we can call preventDefault on touchmove
-  useEffect(() => {
-    const panel  = panelRef.current
-    const scroll = scrollRef.current
-    if (!panel || !scroll) return
-
-    let startY = 0, deltaY = 0, active = false
-    let lastY = 0, lastTime = 0, velocity = 0  // px/ms, positive = downward
-
-    function startDrag(y) {
-      panel.style.animation  = 'none'
-      panel.style.willChange = 'transform'
-      startY = y; deltaY = 0; active = true
-      lastY = y; lastTime = Date.now(); velocity = 0
-    }
-
-    const onPanelStart  = e => { if (!scroll.contains(e.target)) startDrag(e.touches[0].clientY) }
-    const onScrollStart = e => { if (scroll.scrollTop <= 0) startDrag(e.touches[0].clientY) }
-
-    const onMove = e => {
-      if (!active) return
-      const now = Date.now(), currentY = e.touches[0].clientY
-      const dt = now - lastTime
-      if (dt > 0) velocity = (currentY - lastY) / dt
-      lastY = currentY; lastTime = now
-
-      const dy = currentY - startY
-      if (dy <= 0) { active = false; panel.style.willChange = ''; return }
-      e.preventDefault()
-      deltaY = dy
-      panel.style.transform = `translateY(${dy}px)`
-
-      // Dim backdrop proportionally as panel moves down
-      const backdrop = backdropRef.current
-      if (backdrop) {
-        const progress = Math.min(1, dy / (panel.offsetHeight * 0.25))
-        backdrop.style.opacity = String(1 - progress * 0.5)
-      }
-    }
-
-    const onEnd = () => {
-      if (!active) return
-      active = false
-      panel.style.willChange = ''
-      const backdrop = backdropRef.current
-      // Close if dragged past 25% OR flicked fast (> 0.5 px/ms)
-      if (deltaY > panel.offsetHeight * 0.25 || velocity > 0.5) {
-        flushFocusedField()
-        panel.style.transition = 'transform 0.26s cubic-bezier(0.4, 0, 1, 1)'
-        panel.style.transform  = 'translateY(110%)'
-        if (backdrop) {
-          backdrop.style.transition = 'opacity 0.26s ease'
-          backdrop.style.opacity    = '0'
-        }
-        setTimeout(() => onCloseRef.current(), 240)
-      } else {
-        // Spring snap-back — overshoot easing feels alive
-        panel.style.transition = 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)'
-        panel.style.transform  = 'translateY(0)'
-        if (backdrop) {
-          backdrop.style.transition = 'opacity 0.3s ease'
-          backdrop.style.opacity    = '1'
-        }
-        setTimeout(() => {
-          panel.style.transition = ''
-          // Leave animation off: restoring it would replay the slide-up keyframe
-          // and the sheet would flash off-screen and slide in again.
-          if (backdrop) backdrop.style.transition = ''
-        }, 420)
-      }
-    }
-
-    panel.addEventListener ('touchstart',  onPanelStart,  { passive: true  })
-    scroll.addEventListener('touchstart',  onScrollStart, { passive: true  })
-    panel.addEventListener ('touchmove',   onMove,        { passive: false })
-    panel.addEventListener ('touchend',    onEnd)
-    panel.addEventListener ('touchcancel', onEnd)
-
-    return () => {
-      panel.removeEventListener ('touchstart',  onPanelStart)
-      scroll.removeEventListener('touchstart',  onScrollStart)
-      panel.removeEventListener ('touchmove',   onMove)
-      panel.removeEventListener ('touchend',    onEnd)
-      panel.removeEventListener ('touchcancel', onEnd)
-    }
-  }, [])
+  // Spring open/close + drag-down-to-dismiss (see useSheet).
 
   useEffect(() => {
     const el = titleRef.current
@@ -491,7 +398,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
 
   return (
     <>
-      <div ref={backdropRef} className="fixed inset-0 bg-black/40 dark:bg-black/60 z-40 animate-fade-in" onClick={closeWithAnimation} />
+      <div ref={backdropRef} className="fixed inset-0 bg-black/40 dark:bg-black/60 z-40" style={{ opacity: 0 }} onClick={() => closeWithAnimation()} />
 
       <div className="fixed inset-0 z-50 flex flex-col justify-end md:items-center md:justify-center pointer-events-none">
         <div
@@ -500,7 +407,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
             'pointer-events-auto bg-white dark:bg-gray-900 shadow-2xl w-full flex flex-col overflow-hidden',
             'rounded-t-2xl max-h-[92svh]',
             'md:rounded-2xl md:w-[800px] md:max-h-[88vh]',
-            'animate-slide-up md:animate-scale-in',
+            'will-change-transform',
           )}
         >
           {/* Mobile drag handle */}
@@ -531,7 +438,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
               <div className="flex items-center gap-2 shrink-0 mt-1">
                 {saving && <span className="text-xs text-gray-400 animate-fade-in">Saving…</span>}
                 <button
-                  onClick={closeWithAnimation}
+                  onClick={() => closeWithAnimation()}
                   className="w-11 h-11 md:w-7 md:h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all active:scale-90 text-xl md:text-sm"
                 >✕</button>
               </div>

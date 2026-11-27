@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
+import Popover from '../components/ui/Popover'
 import { supabase } from '../lib/supabase'
 import { useRecurring, getDueStatus } from '../hooks/useRecurring'
 import RecurringColumn from '../components/recurring/RecurringColumn'
@@ -195,28 +196,23 @@ export default function RecurringPage({ session }) {
               <span>↕</span>
               <span>Sort{sortActive ? ` · ${SORT_OPTS.find(o => o.id === sortBy)?.label}` : ''}</span>
             </button>
-            {sortOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setSortOpen(false)} />
-                <div className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl shadow-lg py-1 min-w-[152px] animate-pop-in">
-                  {SORT_OPTS.map(o => (
-                    <button
-                      key={o.id}
-                      onClick={() => { handleSortChange(o.id); setSortOpen(false) }}
-                      className={clsx(
-                        'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
-                        sortBy === o.id
-                          ? 'text-accent-600 dark:text-accent-400 font-medium'
-                          : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
-                      )}
-                    >
-                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+            <Popover open={sortOpen} onClose={() => setSortOpen(false)} className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl shadow-lg py-1 min-w-[152px]">
+                {SORT_OPTS.map(o => (
+                  <button
+                    key={o.id}
+                    onClick={() => { handleSortChange(o.id); setSortOpen(false) }}
+                    className={clsx(
+                      'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
+                      sortBy === o.id
+                        ? 'text-accent-600 dark:text-accent-400 font-medium'
+                        : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
+                    )}
+                  >
+                    <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
+                    {o.label}
+                  </button>
+                ))}
+            </Popover>
           </div>
         </div>
       </div>

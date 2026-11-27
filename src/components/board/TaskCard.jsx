@@ -62,7 +62,7 @@ export const TaskCardDisplay = memo(function TaskCardDisplay({ task, isDragging,
         isDragging && 'opacity-30 cursor-grabbing',
         !isDragging && !isOverlay && 'cursor-grab',
         // Overlay: elevated, rotated, full opacity
-        isOverlay && 'shadow-2xl !opacity-100 rotate-[1.5deg] scale-[1.02] cursor-grabbing ring-1 ring-black/10 dark:ring-white/10',
+        isOverlay && 'shadow-2xl !opacity-100 cursor-grabbing ring-1 ring-black/10 dark:ring-white/10',
       )}
       style={leftBorderStyle}
     >
@@ -162,9 +162,10 @@ function TaskCard({ task, onCardClick, onHold }) {
     transform, transition, isDragging,
   } = useSortable({
     id: task.id,
+    // Neighbours make room with a slight spring overshoot.
     transition: {
-      duration: 200,
-      easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
+      duration: 300,
+      easing: 'cubic-bezier(0.25, 1.25, 0.45, 1)',
     },
   })
 

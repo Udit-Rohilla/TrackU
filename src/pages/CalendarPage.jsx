@@ -8,6 +8,7 @@ import MonthView from '../components/calendar/MonthView'
 import WeekView from '../components/calendar/WeekView'
 import MobileWeekView from '../components/calendar/MobileWeekView'
 import DayPanel from '../components/calendar/DayPanel'
+import BottomSheet from '../components/ui/BottomSheet'
 import TaskModal from '../components/tasks/TaskModal'
 
 const RECURRING_FILTERS = [
@@ -322,12 +323,13 @@ export default function CalendarPage({ session }) {
 
       {/* Mobile filter sheet */}
       {showMobileFilters && (
-        <>
-          <div className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={() => setShowMobileFilters(false)} />
-          <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white dark:bg-gray-900 rounded-t-2xl px-5 pt-4 shadow-2xl animate-slide-up"
-            style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom, 0px) + 80px)' }}
-          >
-            <div className="w-8 h-1 rounded-full bg-gray-200 dark:bg-gray-700 mx-auto mb-5" />
+        <BottomSheet
+          onClose={() => setShowMobileFilters(false)}
+          className="md:hidden px-5 pt-1"
+          backdropClassName="md:hidden"
+          style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom, 0px) + 80px)' }}
+        >
+          <div className="h-4" />
             {allTags.length > 0 && (
               <>
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Tag</p>
@@ -379,8 +381,7 @@ export default function CalendarPage({ session }) {
                 className="w-full py-2.5 rounded-xl text-sm font-medium text-red-500 border border-red-200 dark:border-red-800 active:scale-95 transition-all"
               >Clear filters</button>
             )}
-          </div>
-        </>
+        </BottomSheet>
       )}
 
       {/* Body */}

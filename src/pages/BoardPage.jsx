@@ -7,6 +7,10 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import clsx from 'clsx'
+import Popover from '../components/ui/Popover'
+import * as m from 'motion/react-m'
+import { animate } from 'motion'
+import { spring } from '../lib/motion'
 import { supabase, withSessionRetry, touchTask } from '../lib/supabase'
 import { computeTimeLogged, doneAt } from '../lib/time'
 import KanbanColumn from '../components/board/KanbanColumn'
@@ -88,12 +92,17 @@ export default function BoardPage({ session }) {
     ),
   )
 
+  // Drop: the card glides into its slot with a little settle, and the lift
+  // (scale + tilt) springs back down at the same time.
   const dropAnimation = {
-    duration: 220,
-    easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
-    sideEffects: defaultDropAnimationSideEffects({
-      styles: { active: { opacity: '0.3' } },
-    }),
+    duration: 320,
+    easing: 'cubic-bezier(0.2, 1.2, 0.4, 1)',
+    sideEffects: args => {
+      const cleanup = defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.3' } } })(args)
+      const lifted = args.dragOverlay.node.querySelector('[data-lift]')
+      if (lifted) animate(lifted, { scale: 1, rotate: 0 }, spring.snappy)
+      return cleanup
+    },
   }
 
   useEffect(() => { tasksRef.current = tasks }, [tasks])
@@ -691,28 +700,23 @@ export default function BoardPage({ session }) {
               </svg>
               <span className="hidden md:inline">Sort{sortBy !== 'position' ? ` · ${SORT_OPTS.find(o => o.id === sortBy)?.label}` : ''}</span>
             </button>
-            {sortOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setSortOpen(false)} />
-                <div className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl shadow-lg py-1 min-w-[152px] animate-pop-in">
-                  {SORT_OPTS.map(o => (
-                    <button
-                      key={o.id}
-                      onClick={() => { handleSortChange(o.id); setSortOpen(false) }}
-                      className={clsx(
-                        'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
-                        sortBy === o.id
-                          ? 'text-accent-600 dark:text-accent-400 font-medium'
-                          : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
-                      )}
-                    >
-                      <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+            <Popover open={sortOpen} onClose={() => setSortOpen(false)} className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl shadow-lg py-1 min-w-[152px]">
+                {SORT_OPTS.map(o => (
+                  <button
+                    key={o.id}
+                    onClick={() => { handleSortChange(o.id); setSortOpen(false) }}
+                    className={clsx(
+                      'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
+                      sortBy === o.id
+                        ? 'text-accent-600 dark:text-accent-400 font-medium'
+                        : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
+                    )}
+                  >
+                    <span className={clsx('w-3 text-center', sortBy === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
+                    {o.label}
+                  </button>
+                ))}
+            </Popover>
           </div>
 
           {/* Filter (priority) dropdown */}
@@ -731,28 +735,23 @@ export default function BoardPage({ session }) {
               </svg>
               <span className="hidden md:inline">Filter{priorityFilter !== 'all' ? ` · ${FILTER_OPTS.find(o => o.id === priorityFilter)?.label}` : ''}</span>
             </button>
-            {filterOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setFilterOpen(false)} />
-                <div className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl shadow-lg py-1 min-w-[152px] animate-pop-in">
-                  {FILTER_OPTS.map(o => (
-                    <button
-                      key={o.id}
-                      onClick={() => { setPriorityFilter(o.id); setFilterOpen(false) }}
-                      className={clsx(
-                        'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
-                        priorityFilter === o.id
-                          ? 'text-accent-600 dark:text-accent-400 font-medium'
-                          : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
-                      )}
-                    >
-                      <span className={clsx('w-3 text-center', priorityFilter === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+            <Popover open={filterOpen} onClose={() => setFilterOpen(false)} className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl shadow-lg py-1 min-w-[152px]">
+                {FILTER_OPTS.map(o => (
+                  <button
+                    key={o.id}
+                    onClick={() => { setPriorityFilter(o.id); setFilterOpen(false) }}
+                    className={clsx(
+                      'w-full text-left flex items-center gap-2 px-3 py-2 text-xs transition-colors',
+                      priorityFilter === o.id
+                        ? 'text-accent-600 dark:text-accent-400 font-medium'
+                        : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800',
+                    )}
+                  >
+                    <span className={clsx('w-3 text-center', priorityFilter === o.id ? 'text-accent-600 dark:text-accent-400' : 'opacity-0')}>✓</span>
+                    {o.label}
+                  </button>
+                ))}
+            </Popover>
           </div>
 
         </div>
@@ -797,7 +796,12 @@ export default function BoardPage({ session }) {
           ))}
         </div>
         <DragOverlay dropAnimation={dropAnimation}>
-          {activeTask ? <TaskCardDisplay task={activeTask} isOverlay /> : null}
+          {activeTask ? (
+            // Lift: the picked-up card grows and tilts slightly with a spring.
+            <m.div data-lift initial={{ scale: 1, rotate: 0 }} animate={{ scale: 1.04, rotate: 1.5 }} transition={spring.snappy}>
+              <TaskCardDisplay task={activeTask} isOverlay />
+            </m.div>
+          ) : null}
         </DragOverlay>
       </DndContext>
 

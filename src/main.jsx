@@ -30,6 +30,9 @@ try {
 
 const loadMotionFeatures = () => import('./lib/motionFeatures').then(r => r.default)
 
+// iOS Safari only shows :active (press feedback) when a touch listener exists.
+document.addEventListener('touchstart', () => {}, { passive: true })
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <QueryClientProvider client={queryClient}>

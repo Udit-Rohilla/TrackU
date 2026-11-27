@@ -5,7 +5,9 @@ import {
   Search, LayoutGrid, Sun, CalendarDays, Repeat2, BarChart2, Settings,
   Plus, Moon, Circle, CheckCircle2, CornerDownLeft,
 } from 'lucide-react'
+import * as m from 'motion/react-m'
 import { supabase } from '../lib/supabase'
+import { spring } from '../lib/motion'
 import { applyTheme } from '../lib/appearance'
 
 const PAGES = [
@@ -99,13 +101,17 @@ export default function CommandPalette({ session, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[14vh]" onMouseDown={onClose}>
-      <div className="absolute inset-0 bg-black/20 dark:bg-black/40 animate-fade-in" />
-      <div
+      <m.div className="absolute inset-0 bg-black/20 dark:bg-black/40"
+        initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.15 } }} />
+      <m.div
+        initial={{ opacity: 0, scale: 0.96, y: -8 }}
+        animate={{ opacity: 1, scale: 1, y: 0, transition: spring.snappy }}
+        exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
         role="dialog"
         aria-label="Command palette"
         onMouseDown={e => e.stopPropagation()}
         className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-white/60 dark:border-white/10
-                   bg-white/80 dark:bg-gray-900/80 backdrop-blur-2xl backdrop-saturate-150 shadow-2xl animate-pop-in"
+                   bg-white/80 dark:bg-gray-900/80 backdrop-blur-2xl backdrop-saturate-150 shadow-2xl"
       >
         <div className="flex items-center gap-2.5 px-4 border-b border-gray-900/5 dark:border-white/10">
           <Search size={16} className="text-gray-400 shrink-0" />
@@ -151,7 +157,7 @@ export default function CommandPalette({ session, onClose }) {
             )
           })}
         </div>
-      </div>
+      </m.div>
     </div>
   )
 }
