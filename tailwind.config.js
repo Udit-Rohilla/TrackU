@@ -35,6 +35,7 @@ export default {
         'label':   ['10.5px', { lineHeight: '14px', letterSpacing: '0.08em' }],
       },
       fontFamily: {
+        sans: ['Montserrat', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
         mono: ['"SF Mono"', 'ui-monospace', 'Menlo', 'monospace'],
       },
       keyframes: {
