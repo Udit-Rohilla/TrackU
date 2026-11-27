@@ -17,10 +17,12 @@ import KanbanColumn from '../components/board/KanbanColumn'
 import { TaskCardDisplay } from '../components/board/TaskCard'
 import TaskModal from '../components/tasks/TaskModal'
 import { useToast } from '../components/ui/toastContext'
+import { useTaskActions, TaskActionsProvider } from '../hooks/useTaskActions'
 import { useOnResume } from '../hooks/useOnResume'
 import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 import { useTick } from '../hooks/useTick'
 import SortableTagStrip from '../components/board/SortableTagStrip'
+import ColumnTabs from '../components/board/ColumnTabs'
 
 const COLUMNS = [
   { id: 'not_started', label: 'Not Started' },
@@ -80,6 +82,7 @@ export default function BoardPage({ session }) {
   const indicatorRef   = useRef(null)
   const newTagInputRef = useRef(null)
   const pointerY       = useRef(null)   // live cursor Y during a drag
+  const columnsRef     = useRef(null)   // phone column pager
 
   const isTouchDevice = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   const sensors = useSensors(
@@ -158,6 +161,7 @@ export default function BoardPage({ session }) {
   const holdRef = useRef(null)
   useLayoutEffect(() => { holdRef.current = task => handleToggleHold(task) })
   const onHoldStable = useCallback(task => holdRef.current(task), [])
+  const taskActions = useTaskActions({ setTasks, onOpen: setEditingTask })
 
   // Reminders (due soon / overdue / recurring) are sent by the server — see
   // supabase/functions/send-reminders — so they arrive with the app closed
@@ -757,7 +761,15 @@ export default function BoardPage({ session }) {
         </div>
       </div>
 
+      {/* Phone: which column you're on, tap to jump */}
+      <ColumnTabs
+        key={'tabs' + filterKey}
+        columns={COLUMNS}
+        counts={{ not_started: tasksByStatus.not_started.length, in_progress: tasksByStatus.in_progress.length, done: tasksByStatus.done.length }}
+        scrollerRef={columnsRef}
+      />
       {/* Kanban columns */}
+      <TaskActionsProvider value={taskActions}>
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetectionStrategy}
@@ -770,6 +782,7 @@ export default function BoardPage({ session }) {
       >
         <div
           key={filterKey}
+          ref={columnsRef}
           className="flex flex-1 overflow-x-auto animate-fade-up snap-x snap-mandatory md:snap-none md:gap-5 md:px-6 md:py-5"
           style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
         >
@@ -804,6 +817,7 @@ export default function BoardPage({ session }) {
           ) : null}
         </DragOverlay>
       </DndContext>
+      </TaskActionsProvider>
 
       {editingTask && (
         <TaskModal

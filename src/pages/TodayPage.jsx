@@ -8,6 +8,9 @@ import { TaskCardDisplay } from '../components/board/TaskCard'
 import TaskModal from '../components/tasks/TaskModal'
 import { useToast } from '../components/ui/toastContext'
 import { useToday } from '../hooks/useToday'
+import SwipeCard from '../components/ui/SwipeCard'
+import TaskMenu from '../components/board/TaskMenu'
+import { useTaskActions } from '../hooks/useTaskActions'
 import { useOnResume } from '../hooks/useOnResume'
 import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 
@@ -70,8 +73,13 @@ function sortTaskList(list, sortBy) {
 }
 
 // Memoised row: re-renders only when its own task changes.
-const TodayCard = memo(function TodayCard({ task, onOpen, onHold }) {
+const TodayCard = memo(function TodayCard({ task, onOpen, onHold, actions }) {
   return (
+    <SwipeCard
+      onSwipeRight={task.status !== 'done' ? () => actions.setStatus(task, 'done') : null}
+      onDelete={() => actions.remove(task)}
+      menu={close => <TaskMenu task={task} actions={actions} close={close} />}
+    >
     <div
       role="button"
       tabIndex={0}
@@ -82,6 +90,7 @@ const TodayCard = memo(function TodayCard({ task, onOpen, onHold }) {
       {/* The display only shows the hold button for in-progress / on-hold tasks. */}
       <TaskCardDisplay task={task} onHold={onHold} />
     </div>
+    </SwipeCard>
   )
 })
 
@@ -120,6 +129,7 @@ export default function TodayPage({ session }) {
   useLayoutEffect(() => { holdRef.current = task => handleToggleHold(task) })
   const onHoldStable = useCallback(task => holdRef.current(task), [])
   const onOpenStable = useCallback(task => setEditingTask(task), [])
+  const actions = useTaskActions({ setTasks, onOpen: onOpenStable })
 
   useEffect(() => {
     return subscribeTasks('today-tasks-realtime', session.user.id, {
@@ -478,7 +488,7 @@ export default function TodayPage({ session }) {
                   ) : (
                     <div className="space-y-2">
                       {sectionTasks.map(task => (
-                        <TodayCard key={task.id} task={task} onOpen={onOpenStable} onHold={onHoldStable} />
+                        <TodayCard key={task.id} task={task} onOpen={onOpenStable} onHold={onHoldStable} actions={actions} />
                       ))}
                     </div>
                   )}

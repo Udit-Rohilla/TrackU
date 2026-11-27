@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
 import clsx from 'clsx'
+import SwipeCard from '../ui/SwipeCard'
 import { getDueStatus, getNextDueDate, getScheduleLabel } from '../../hooks/useRecurring'
 
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
@@ -33,7 +34,18 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
     return null
   })()
 
+  const menuRow = 'w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
   return (
+    <SwipeCard
+      rightLabel="Mark done"
+      onSwipeRight={canMarkDone ? () => onMarkDone(task.id, '') : null}
+      menu={close => (
+        <>
+          <button role="menuitem" className={menuRow} onClick={() => { close(); onCardClick?.(task) }}>Open</button>
+          {canMarkDone && <button role="menuitem" className={menuRow} onClick={() => { close(); onMarkDone(task.id, '') }}>Mark done</button>}
+        </>
+      )}
+    >
     <div
       className="card p-4"
       style={task.color ? { borderLeftColor: task.color, borderLeftWidth: 3 } : undefined}
@@ -145,5 +157,6 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
         </div>
       </div>
     </div>
+    </SwipeCard>
   )
 }

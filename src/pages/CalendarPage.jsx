@@ -7,6 +7,7 @@ import { useCalendarData } from '../hooks/useCalendarData'
 import MonthView from '../components/calendar/MonthView'
 import WeekView from '../components/calendar/WeekView'
 import MobileWeekView from '../components/calendar/MobileWeekView'
+import SwipePager from '../components/calendar/SwipePager'
 import DayPanel from '../components/calendar/DayPanel'
 import BottomSheet from '../components/ui/BottomSheet'
 import TaskModal from '../components/tasks/TaskModal'
@@ -65,12 +66,16 @@ export default function CalendarPage({ session }) {
     return true
   }), [tasks, tagFilter, recurringFilter, statusFilter])
 
+  // Which side the next calendar page slides in from (+1 next, −1 previous).
+  const pageDir = useRef(0)
   function goBack() {
+    pageDir.current = -1
     setSelectedDate(null)
     setCurrentDate(d => viewMode === 'month' ? subMonths(d, 1) : subWeeks(d, 1))
   }
 
   function goForward() {
+    pageDir.current = 1
     setSelectedDate(null)
     setCurrentDate(d => viewMode === 'month' ? addMonths(d, 1) : addWeeks(d, 1))
   }
@@ -392,6 +397,13 @@ export default function CalendarPage({ session }) {
           'flex md:hidden flex-1 overflow-hidden flex-col',
           viewMode === 'week' ? 'bg-[#EBEBEB] dark:bg-[#1A1A1A]' : 'bg-gray-50 dark:bg-gray-950',
         )}>
+          <SwipePager
+            className="flex-1 flex flex-col min-h-0"
+            pageKey={viewMode + format(viewMode === 'week' ? startOfWeek(currentDate) : currentDate, 'yyyy-MM-dd')}
+            dirRef={pageDir}
+            onNext={goForward}
+            onPrev={goBack}
+          >
           {viewMode === 'week' ? (
             <MobileWeekView
               // Fresh expand/add state for each week (indexes 0–6 mean different days per week).
@@ -410,6 +422,7 @@ export default function CalendarPage({ session }) {
               variant="mobile"
             />
           )}
+          </SwipePager>
         </div>}
 
         {/* Desktop: original views — only mounted on desktop */}

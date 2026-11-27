@@ -6,6 +6,9 @@ import { memo } from 'react'
 import { doneAt, formatDuration } from '../../lib/time'
 import { useTick } from '../../hooks/useTick'
 import LiveTimer from './LiveTimer'
+import TaskMenu from './TaskMenu'
+import SwipeCard from '../ui/SwipeCard'
+import { useTaskActionsContext } from '../../hooks/useTaskActions'
 
 const PRIORITY_STYLES = {
   urgent: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
@@ -157,6 +160,7 @@ export const TaskCardDisplay = memo(function TaskCardDisplay({ task, isDragging,
 })
 
 function TaskCard({ task, onCardClick, onHold }) {
+  const actions = useTaskActionsContext()
   const {
     attributes, listeners, setNodeRef,
     transform, transition, isDragging,
@@ -178,7 +182,16 @@ function TaskCard({ task, onCardClick, onHold }) {
       onClick={() => !isDragging && onCardClick?.(task)}
     >
       {/* onHold is passed through as-is (stable) so the memoised display can skip re-renders */}
-      <TaskCardDisplay task={task} isDragging={isDragging} onHold={onHold} />
+      {actions ? (
+        <SwipeCard
+          // No row swipes on the Board: a sideways swipe pages between columns
+          // (the Board's own gesture). Quick actions live in the hold menu.
+          holdOnRelease
+          menu={close => <TaskMenu task={task} actions={actions} close={close} />}
+        >
+          <TaskCardDisplay task={task} isDragging={isDragging} onHold={onHold} />
+        </SwipeCard>
+      ) : <TaskCardDisplay task={task} isDragging={isDragging} onHold={onHold} />}
     </div>
   )
 }
