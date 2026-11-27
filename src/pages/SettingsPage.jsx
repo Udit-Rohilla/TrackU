@@ -5,6 +5,8 @@ import { supabase, withSessionRetry } from '../lib/supabase'
 import { useToast } from '../components/ui/toastContext'
 import { sendNtfyNotification } from '../lib/notifications'
 import { applyTheme } from '../lib/appearance'
+import PasswordForm from '../components/settings/PasswordForm'
+import { useDialog } from '../components/ui/dialogContext'
 
 const COLORS = ['#7C3AED','#2563EB','#0891B2','#059669','#D97706','#DC2626','#DB2777','#9CA3AF']
 
@@ -74,6 +76,7 @@ function clearAppStorage() {
 }
 
 export default function SettingsPage({ session }) {
+  const dialog = useDialog()
   const toast = useToast()
   const [loading, setLoading]             = useState(true)
   const [theme, setThemeState]            = useState(localStorage.getItem('theme') || 'system')
@@ -403,6 +406,14 @@ export default function SettingsPage({ session }) {
                     <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{session.user.email}</p>
                   </div>
                 </div>
+                {/* Password: Google-only accounts can add one, so email + password signs in too. */}
+                <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Password</p>
+                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 mb-3">
+                    Change the password for signing in with your email. Google sign-in keeps working too.
+                  </p>
+                  <PasswordForm email={session.user.email} requireCurrent submitLabel="Save new password" />
+                </div>
                 <button
                   onClick={handleSignOut}
                   disabled={signingOut}
@@ -421,8 +432,8 @@ export default function SettingsPage({ session }) {
                   Permanently delete your account and all workspace data. This cannot be undone.
                 </p>
                 <button
-                  onClick={() => {
-                    if (window.confirm('This will permanently delete your account and all data. Are you sure?')) {
+                  onClick={async () => {
+                    if (await dialog.confirm({ title: 'Delete your account?', message: 'Your account and all tasks, notes and settings are permanently deleted. This can’t be undone.', confirmLabel: 'Delete account', danger: true })) {
                       supabase.rpc('delete_user').then(({ error }) => {
                         if (error) { toast("Couldn't delete your account — nothing was removed. Try again.", { tone: 'error' }); return }
                         clearAppStorage()

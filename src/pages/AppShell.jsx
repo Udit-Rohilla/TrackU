@@ -32,8 +32,8 @@ const NAV_GROUPS = [
   {
     label: 'Track',
     items: [
-      { to: '/recurring', label: 'Recurring', icon: Repeat2   },
-      { to: '/dashboard', label: 'Dashboard', icon: BarChart2 },
+      { to: '/recurring', label: 'Recurring', short: 'Routines', icon: Repeat2   },
+      { to: '/dashboard', label: 'Dashboard', short: 'Stats', icon: BarChart2 },
     ],
   },
 ]
@@ -183,7 +183,7 @@ export default function AppShell({ session }) {
       {/* Mobile bottom nav */}
       <nav className="glass md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200/70 dark:border-white/10 pb-safe">
         <div className="flex">
-          {[...navItems, { to: '/settings', label: 'Settings', icon: Settings }].map(({ to, label, icon: Icon }) => (
+          {[...navItems, { to: '/settings', label: 'Settings', icon: Settings }].map(({ to, label, short, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -204,7 +204,7 @@ export default function AppShell({ session }) {
                     />
                   )}
                   <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} className="relative" />
-                  <span className="relative truncate w-full text-center">{label}</span>
+                  <span className="relative truncate w-full text-center">{short || label}</span>
                 </Pressable>
               )}
             </NavLink>

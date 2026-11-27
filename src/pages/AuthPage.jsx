@@ -7,6 +7,19 @@ export default function AuthPage() {
   const [isSignUp, setIsSignUp] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  async function handleForgot() {
+    setError(''); setNotice('')
+    if (!email.trim()) { setError('Enter your email above first.'); return }
+    setLoading(true)
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin + '/?reset=1',
+    })
+    setLoading(false)
+    if (error) setError(error.message)
+    else setNotice('Check your email for a link to set a new password.')
+  }
 
   async function handleEmailAuth(e) {
     e.preventDefault()
@@ -40,6 +53,12 @@ export default function AuthPage() {
           </div>
         )}
 
+        {notice && (
+          <div className="mb-4 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2" role="status">
+            {notice}
+          </div>
+        )}
+
         <form onSubmit={handleEmailAuth} className="space-y-3">
           <input
             type="email"
@@ -57,6 +76,13 @@ export default function AuthPage() {
             required
             className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-accent-400"
           />
+          {!isSignUp && (
+            <div className="flex justify-end -mt-1">
+              <button type="button" onClick={handleForgot} disabled={loading} className="text-xs text-accent-600 hover:underline">
+                Forgot password?
+              </button>
+            </div>
+          )}
           <button
             type="submit"
             disabled={loading}

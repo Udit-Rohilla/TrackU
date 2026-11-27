@@ -3,15 +3,20 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { supabase } from './lib/supabase'
 import AuthPage from './pages/AuthPage'
 import AppShell from './pages/AppShell'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
+  // Arrived from a "reset password" email → show the new-password screen first.
+  const [recovering, setRecovering] = useState(() =>
+    new URLSearchParams(window.location.search).get('reset') === '1' || /type=recovery/.test(window.location.hash))
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
       setSession(session)
     })
 
@@ -33,6 +38,10 @@ export default function App() {
     <div className="h-screen flex items-center justify-center text-gray-400 text-sm">
       Loading…
     </div>
+  )
+
+  if (recovering && session) return (
+    <ResetPasswordPage onDone={() => { setRecovering(false); window.history.replaceState(null, '', '/') }} />
   )
 
   return (

@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import Pressable from '../ui/Pressable'
 import { useNote, keys } from '../../hooks/useNotes'
+import LinkBubble from './LinkBubble'
+import { useDialog } from '../ui/dialogContext'
 
 const SAVE_MS = 700
 
@@ -30,6 +32,7 @@ function Empty({ text }) {
 
 function Editor({ note, listNote, actions, onBack, showBack }) {
   const qc = useQueryClient()
+  const dialog = useDialog()
   const [title, setTitle] = useState(note.title || '')
   const [status, setStatus] = useState('saved')     // saved | dirty | saving | error
   const pending = useRef({})
@@ -72,10 +75,12 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
     immediatelyRender: true,
     shouldRerenderOnTransaction: true,
     editorProps: { attributes: { class: 'note-prose focus:outline-none min-h-[50vh] pb-24' } },
-    onUpdate: ({ editor }) => queue({ content: editor.getJSON(), plain_text: editor.getText({ blockSeparator: '\n' }).slice(0, 20000) }),
+    // Only real edits save (opening a note must not bump its 'last edited' time).
+    onUpdate: ({ editor, transaction }) => transaction?.docChanged && queue({ content: editor.getJSON(), plain_text: editor.getText({ blockSeparator: '\n' }).slice(0, 20000) }),
   })
 
-  useEffect(() => { editor?.setEditable(!trashed) }, [editor, trashed])
+  // emitUpdate=false: toggling editable isn't an edit.
+  useEffect(() => { if (editor && editor.isEditable === trashed) editor.setEditable(!trashed, false) }, [editor, trashed])
 
   // New, empty note → cursor in the title.
   useEffect(() => { if (!note.title && !note.plain_text && !trashed) titleRef.current?.focus() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,17 +91,29 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
     const onUnload = () => flush.current()
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('pagehide', onUnload)
+    const id = note.id
     return () => {
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', onUnload)
-      flush.current()
+      flush.current().then(() => actions.discardIfEmpty(id))
     }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function setLink() {
+  async function setLink() {
     const prev = editor.getAttributes('link').href || ''
-    const url = window.prompt('Link URL', prev)
+    const { from, to } = editor.state.selection
+    const url = await dialog.prompt({
+      title: prev ? 'Edit link' : 'Add link',
+      message: prev || from !== to ? null : 'Select some text first to turn it into a link, or paste a URL to insert it.',
+      value: prev, placeholder: 'https://example.com', inputMode: 'url', confirmLabel: prev ? 'Save' : 'Add link',
+    })
     if (url === null) return
+    // No text selected and not inside a link → insert the URL itself as the link text.
+    if (url.trim() && !prev && from === to) {
+      const href = /^[a-z]+:/i.test(url.trim()) ? url.trim() : 'https://' + url.trim()
+      editor.chain().focus().insertContent({ type: 'text', text: url.trim(), marks: [{ type: 'link', attrs: { href } }] }).run()
+      return
+    }
     if (!url.trim()) editor.chain().focus().extendMarkRange('link').unsetLink().run()
     else editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run()
   }
@@ -112,7 +129,7 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
     { icon: Link2, label: 'Link', on: editor.isActive('link'), run: setLink },
   ] : []
 
-  const statusText = { saved: 'Saved', dirty: 'Editing…', saving: 'Saving…', error: "Not saved — will retry" }[status]
+  const statusText = { saved: 'Saved', dirty: 'Saving…', saving: 'Saving…', error: 'Offline — will retry' }[status]
   useEffect(() => {
     if (status !== 'error') return
     const t = setTimeout(() => flush.current(), 4000)
@@ -172,6 +189,7 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
             className="w-full bg-transparent text-display !text-[26px] md:!text-[28px] text-gray-900 dark:text-white placeholder-gray-300 dark:placeholder-gray-600 outline-none mb-3"
           />
           <EditorContent editor={editor} />
+          <LinkBubble editor={editor} onEdit={setLink} />
         </div>
       </div>
     </div>

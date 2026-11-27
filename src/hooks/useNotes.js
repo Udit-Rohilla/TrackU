@@ -75,7 +75,9 @@ export function useNoteActions(uid) {
   const fail = useCallback(msg => toast(msg + ' — check your connection', { tone: 'error' }), [toast])
 
   const update = useCallback(async (id, patch, { quiet } = {}) => {
-    const rollback = patchList(qc, uid, list => list.map(n => n.id === id ? { ...n, ...patch, updated_at: new Date().toISOString() } : n))
+    // Only content changes count as an edit (pin / move / trash keep their place).
+    const edited = 'title' in patch || 'content' in patch || 'plain_text' in patch
+    const rollback = patchList(qc, uid, list => list.map(n => n.id === id ? { ...n, ...patch, ...(edited ? { updated_at: new Date().toISOString() } : {}) } : n))
     const { error } = await withSessionRetry(() => supabase.from('notes').update(patch).eq('id', id))
     if (error) { rollback(); if (!quiet) fail("Couldn't save"); return false }
     return true
@@ -110,7 +112,15 @@ export function useNoteActions(uid) {
     if (error) { rollback(); fail("Couldn't delete") }
   }, [qc, uid, fail])
 
-  return { update, create, setPinned, trash, restore, destroy }
+  // A note left with no title and no text disappears quietly (like Apple Notes).
+  const discardIfEmpty = useCallback(async (id) => {
+    const n = (qc.getQueryData(keys.list(uid)) || []).find(x => x.id === id)
+    if (!n || n.deleted_at || n.title.trim() || n.plain_text.trim() || n.pinned) return
+    patchList(qc, uid, list => list.filter(x => x.id !== id))
+    await withSessionRetry(() => supabase.from('notes').delete().eq('id', id).eq('title', '').eq('plain_text', ''))
+  }, [qc, uid])
+
+  return { update, create, setPinned, trash, restore, destroy, discardIfEmpty }
 }
 
 export function useFolderActions(uid) {

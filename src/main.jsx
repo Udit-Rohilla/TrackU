@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LazyMotion, MotionConfig } from 'motion/react'
 import App from './App.jsx'
 import { ToastProvider } from './components/ui/Toast'
+import { DialogProvider } from './components/ui/Dialog'
 import { applyTheme } from './lib/appearance'
 import './index.css'
 
@@ -39,7 +40,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <MotionConfig reducedMotion="user">
         <LazyMotion features={loadMotionFeatures} strict>
           <ToastProvider>
-            <App />
+            <DialogProvider>
+              <App />
+            </DialogProvider>
           </ToastProvider>
         </LazyMotion>
       </MotionConfig>
