@@ -52,3 +52,10 @@
 - Prototype `prototypes/calendar.html` approved; Udit asked to keep the phone week layout (stacked day bands with the big weekday) and improve it.
 - Built: `pages/CalendarPage.jsx` + `components/calendar/CalendarViews.jsx` (DeskWeek, MonthGrid, DayList, PhoneWeek, CalRow, QuickAdd). Desktop: shared header (range, ‹ Today ›, Week|Month, Search, New task), tag chips + Display (status, type), week columns of Ledger rows or month grid (3 + "more"), day panel with quick add. Phone: week = day bands (today purple, past dimmed, folded summary "n open / n overdue", Ledger rows, quick add per day); month = grid with dots (red = overdue) + chosen day's list; header controls replace the floating bottom bar. Old MonthView/WeekView/DayPanel/MobileWeekView removed (unused).
 - Verified (harness): desktop week + month (light), phone week + month (dark), no overflow at 375 px, no console errors. Build OK. Not verified: real data, real iPhone swipe paging.
+
+## 1 Dec 2026 — Notes (built, uncommitted)
+- Prototype `prototypes/notes.html` v2 approved (Udit: no stacked sidebars on desktop).
+- Desktop: two panes (list + editor). Folders moved into a switcher on the list title (Library + folder tree + New folder, same menus) and quick chips (All, Pinned, top-level folders). Focus mode hides the list (button in the editor header, ⌘\, remembered). Editor header: breadcrumb (folder › title), 640 px page. Empty state "No note selected" + New note.
+- List: date groups (Pinned · Today · Yesterday · Previous 7 days · Earlier) when sorted by last edited; rows = title, 2-line preview, time · folder.
+- Phone: Notes home with search (searches all notes), pinned cards, Library and Folders as grouped lists, floating New note button (home + list); back button reads "Notes".
+- Verified (harness): desktop light (two panes, switcher picks + closes, ⌘\ toggles), phone dark (home, list), no overflow at 375 px. Build + lint OK. Not verified: real data, real iPhone.

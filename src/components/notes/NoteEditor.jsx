@@ -7,7 +7,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import { useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import {
-  Heading1, Heading2, Bold, Italic, ListChecks, List, Code2, Link2, Pin, Trash2, ChevronLeft, RotateCcw,
+  Heading1, Heading2, Bold, Italic, ListChecks, List, Code2, Link2, Pin, Trash2, ChevronLeft, ChevronRight, RotateCcw, PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react'
 import Pressable from '../ui/Pressable'
 import { useNote, keys } from '../../hooks/useNotes'
@@ -19,18 +19,18 @@ const SAVE_MS = 700
 // Rich-text doc editor. Title + Tiptap body, debounced autosave (flushed on
 // close / note switch / app backgrounded). Markdown shortcuts come from the
 // StarterKit input rules: "# ", "## ", "- ", "1. ", "[ ] ", "```", **bold**.
-export default function NoteEditor({ noteId, listNote, actions, onBack, showBack }) {
+export default function NoteEditor({ noteId, listNote, actions, onBack, showBack, crumb, listHidden, onToggleList }) {
   const { data: note, isLoading, error } = useNote(noteId)
   if (error) return <Empty text="Couldn't open this note." />
   if (isLoading || !note) return <Empty text="Loading…" />
-  return <Editor key={noteId} note={note} listNote={listNote} actions={actions} onBack={onBack} showBack={showBack} />
+  return <Editor key={noteId} note={note} listNote={listNote} actions={actions} onBack={onBack} showBack={showBack} crumb={crumb} listHidden={listHidden} onToggleList={onToggleList} />
 }
 
 function Empty({ text }) {
   return <div className="flex-1 flex items-center justify-center text-meta text-gray-500">{text}</div>
 }
 
-function Editor({ note, listNote, actions, onBack, showBack }) {
+function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, onToggleList }) {
   const qc = useQueryClient()
   const dialog = useDialog()
   const [title, setTitle] = useState(note.title || '')
@@ -139,13 +139,26 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       {/* Top bar */}
-      <div className="flex items-center gap-1 px-2 md:px-4 h-12 border-b border-gray-900/5 dark:border-white/5 shrink-0">
+      <div className="flex items-center gap-1 px-2 md:px-4 h-12 md:h-14 border-b border-gray-100 dark:border-white/[0.06] shrink-0">
+        {onToggleList && (
+          <button type="button" onClick={onToggleList} title={listHidden ? 'Show list (⌘\\)' : 'Hide list (⌘\\)'} aria-label={listHidden ? 'Show list' : 'Hide list'}
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-900/5 dark:hover:bg-white/5">
+            {listHidden ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+        )}
+        {crumb !== undefined && (
+          <span className="hidden md:flex items-center gap-1 min-w-0 text-meta text-gray-500 pl-1">
+            {crumb ? <><span>{crumb.icon || '📁'}</span><span className="truncate max-w-[10rem]">{crumb.name}</span></> : <span>Notes</span>}
+            <ChevronRight size={12} className="shrink-0" />
+            <span className="truncate max-w-[16rem] font-medium text-gray-900 dark:text-white">{title || 'Untitled'}</span>
+          </span>
+        )}
         {showBack && (
           <Pressable onClick={onBack} className="flex items-center text-accent-600 dark:text-accent-400 text-body font-medium pr-2 h-10" aria-label="Back">
             <ChevronLeft size={22} /> Notes
           </Pressable>
         )}
-        <span className={clsx('text-meta mr-auto pl-1', status === 'error' ? 'text-red-500' : 'text-gray-500')} aria-live="polite">{trashed ? 'In Trash' : statusText}</span>
+        <span className={clsx('text-meta mr-auto pl-1', crumb !== undefined && 'md:ml-auto md:mr-2', status === 'error' ? 'text-red-500' : 'text-gray-500')} aria-live="polite">{trashed ? 'In Trash' : statusText}</span>
         {trashed ? (
           <Pressable onClick={() => actions.restore(listNote || note)} className="flex items-center gap-1.5 px-2.5 h-9 rounded-lg text-body text-accent-600 dark:text-accent-400 hover:bg-gray-900/5 dark:hover:bg-white/5">
             <RotateCcw size={15} /> Restore
@@ -178,7 +191,7 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
       )}
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-2xl mx-auto px-5 md:px-8 pt-5">
+        <div className="max-w-[640px] mx-auto px-5 md:px-8 pt-5 md:pt-8">
           <input
             ref={titleRef}
             value={title}

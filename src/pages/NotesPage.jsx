@@ -3,9 +3,9 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import clsx from 'clsx'
-import { formatDistanceToNowStrict, isToday, format } from 'date-fns'
+import { formatDistanceToNowStrict, isToday, isYesterday, format } from 'date-fns'
 import {
-  FileText, Pin, Clock, Trash2, ChevronRight, ChevronLeft, Plus, Ellipsis, Search, X, ArrowUpDown, Check,
+  FileText, Pin, Clock, Trash2, ChevronRight, ChevronLeft, ChevronDown, Plus, Ellipsis, Search, X, ArrowUpDown, Check, PenSquare,
 } from 'lucide-react'
 import Pressable from '../components/ui/Pressable'
 import Popover from '../components/ui/Popover'
@@ -61,6 +61,15 @@ export default function NotesPage({ session }) {
     return next
   })
   const [now] = useState(() => Date.now())   // 'Recent' / Trash cut-offs: fixed per visit
+  // Desktop focus mode: hide the list so the note fills the page (⌘\\).
+  const [focus, setFocusState] = useState(() => { try { return localStorage.getItem('tracku_notes_focus') === '1' } catch { return false } })
+  const setFocus = v => setFocusState(old => { const next = typeof v === 'function' ? v(old) : v; try { localStorage.setItem('tracku_notes_focus', next ? '1' : '0') } catch { /* private mode */ } return next })
+  useEffect(() => {
+    if (!isDesktop) return
+    const onKey = e => { if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); setFocus(v => !v) } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isDesktop])
 
   const f = params.get('f') || (isDesktop ? 'all' : null)
   const n = params.get('n')
@@ -153,6 +162,11 @@ export default function NotesPage({ session }) {
       onEdit={fo => setDialog({ folder: fo })}
       onDelete={async fo => { if (await ask.confirm({ title: `Delete “${fo.name}”?`, message: 'Its subfolders are deleted too. Their notes move to Trash, where you can restore them for 30 days.', confirmLabel: 'Delete folder', danger: true })) { folderActions.remove(fo.id); if (f && descendantIds(folders, fo.id).includes(f)) go({ f: 'all' }) } }}
       large={!isDesktop}
+      compact={isDesktop}
+      pinned={notes.filter(x => x.pinned && !x.deleted_at).slice(0, 8)}
+      onOpenNote={id => go({ f: 'pinned', n: id })}
+      onSearch={q => { setQuery(q); go({ f: 'all' }) }}
+      onNewNote={() => newNote()}
     />
   )
   const listPane = (
@@ -163,14 +177,20 @@ export default function NotesPage({ session }) {
       canCreate={f !== 'trash'} onNew={() => newNote()}
       onOpen={id => (isDesktop && n ? setParams(new URLSearchParams({ f, n: id }), { replace: true, state: location.state }) : go({ f, n: id }))}
       onBack={isDesktop ? null : back}
+      grouped={sort.by === 'edited' && f !== 'trash'}
+      switcher={isDesktop ? foldersPane : null}
+      chips={isDesktop ? [{ id: 'all', label: 'All' }, { id: 'pinned', label: 'Pinned' }, ...flatten(folders).filter(fo => !fo.parent_id).map(fo => ({ id: fo.id, label: fo.name, icon: fo.icon }))] : null}
+      current={f} onPick={id => go({ f: id })}
     />
   )
   const editorPane = n
-    ? <NoteEditor key={n} noteId={n} listNote={openNote} actions={noteActions} showBack={!isDesktop} onBack={back} />
-    : <div className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-500">
-        <FileText size={28} strokeWidth={1.5} />
-        <p className="text-meta">Select a note, or start a new one</p>
-        {f !== 'trash' && <button onClick={() => newNote()} className="btn-primary">New note</button>}
+    ? <NoteEditor key={n} noteId={n} listNote={openNote} actions={noteActions} showBack={!isDesktop} onBack={back}
+        crumb={isDesktop ? (folders.find(x => x.id === openNote?.folder_id) || null) : undefined}
+        listHidden={isDesktop ? focus : undefined} onToggleList={isDesktop ? () => setFocus(v => !v) : undefined} />
+    : <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
+        <p className="text-body font-semibold text-gray-900 dark:text-white">No note selected</p>
+        <p className="text-meta text-gray-500 mt-1">Pick one from the list, or start a new note.</p>
+        {f !== 'trash' && <button onClick={() => newNote()} className="btn-primary mt-4"><Plus size={14} strokeWidth={2.4} />New note</button>}
       </div>
 
   return (
@@ -182,8 +202,7 @@ export default function NotesPage({ session }) {
       )}
       {isDesktop ? (
         <div className="flex-1 min-h-0 flex">
-          <div className="w-56 shrink-0 border-r border-gray-900/5 dark:border-white/5 flex flex-col min-h-0">{foldersPane}</div>
-          <div className="w-72 shrink-0 border-r border-gray-900/5 dark:border-white/5 flex flex-col min-h-0">{listPane}</div>
+          {!(focus && n) && <div className="w-80 shrink-0 border-r border-gray-100 dark:border-white/[0.06] flex flex-col min-h-0">{listPane}</div>}
           <div className="flex-1 min-w-0 flex flex-col min-h-0">{editorPane}</div>
         </div>
       ) : (
@@ -230,34 +249,62 @@ function PushStack({ depth, screens }) {
   )
 }
 
-function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, onDelete, large }) {
+function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, onDelete, large, pinned = [], onOpenNote, onSearch, onNewNote, compact }) {
+  const [q, setQ] = useState('')
   const [collapsed, setCollapsed] = useState(() => new Set())
   const tree = flatten(folders)
   const hidden = new Set()
   tree.forEach(fo => { if (collapsed.has(fo.parent_id) || hidden.has(fo.parent_id)) hidden.add(fo.id) })
   const hasKids = new Set(folders.map(fo => fo.parent_id).filter(Boolean))
-  const row = large ? 'h-11 text-[16px]' : 'h-8 text-body'
+  const row = large ? 'h-12 text-[16px] !rounded-none !px-4' : 'h-8 text-body'
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className={clsx('flex items-center px-3 shrink-0', large ? 'h-14' : 'h-12')}>
-        <h1 className={clsx('flex-1 text-gray-900 dark:text-white', large ? 'text-display' : 'text-title')}>Notes</h1>
-      </div>
-      <nav className="flex-1 overflow-y-auto px-2 pb-4 space-y-4">
-        <div className="space-y-0.5">
-          {SMART.map(s => (
+      {!compact && (
+        <div className={clsx('flex items-center px-4 shrink-0', large ? 'h-14' : 'h-12')}>
+          <h1 className={clsx('flex-1 text-gray-900 dark:text-white', large ? 'text-display' : 'text-title')}>Notes</h1>
+        </div>
+      )}
+      {large && (
+        <form className="px-4 pb-2 shrink-0" onSubmit={e => { e.preventDefault(); if (q.trim()) onSearch?.(q.trim()) }}>
+          <div className="flex items-center gap-2 px-3 h-10 rounded-xl bg-gray-900/[0.04] dark:bg-white/5">
+            <Search size={15} className="text-gray-500 shrink-0" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search all notes" enterKeyHint="search"
+              className="flex-1 min-w-0 bg-transparent text-[16px] text-gray-900 dark:text-white placeholder-gray-500 outline-none" />
+          </div>
+        </form>
+      )}
+      <nav className={clsx('flex-1 overflow-y-auto pb-28 md:pb-4', large ? 'space-y-1' : 'px-2 space-y-4')}>
+        {large && pinned.length > 0 && (
+          <div>
+            <p className="px-5 pt-3 pb-1.5 text-[12.5px] font-semibold text-gray-500">Pinned</p>
+            <div className="flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+              {pinned.map(nt => (
+                <button key={nt.id} type="button" onClick={() => onOpenNote?.(nt.id)}
+                  className="shrink-0 w-[150px] h-[104px] rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] px-3 py-2.5 text-left flex flex-col active:scale-[0.98] transition-transform">
+                  <span className="text-[13.5px] font-semibold text-gray-900 dark:text-white truncate">{nt.title || 'Untitled'}</span>
+                  <span className="mt-1 text-[12px] leading-snug text-gray-500 dark:text-gray-400 line-clamp-3">{nt.plain_text?.replace(/\s+/g, ' ').trim() || 'No text'}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {large && <p className="px-5 pt-3 pb-1.5 text-[12.5px] font-semibold text-gray-500">Library</p>}
+        <div className={clsx(large ? 'mx-4 rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden divide-y divide-gray-100 dark:divide-white/[0.06]' : 'space-y-0.5')}>
+          {SMART.filter(s => !large || s.id !== 'pinned').map(s => (
             <PaneRow key={s.id} active={current === s.id} onClick={() => onPick(s.id)} className={row}
               icon={<s.icon size={large ? 18 : 15} className="text-accent-600 dark:text-accent-400" />} label={s.label} count={counts[s.id]} chevron={large} />
           ))}
         </div>
-        <div className="space-y-0.5">
-          <div className="flex items-center justify-between pl-2.5 pr-1 pb-1">
-            <p className="eyebrow">Folders</p>
+        <div className={large ? '' : 'space-y-0.5'}>
+          <div className={clsx('flex items-center justify-between pb-1', large ? 'px-5 pt-3' : 'pl-2.5 pr-1')}>
+            <p className={large ? 'text-[12.5px] font-semibold text-gray-500' : 'text-[11.5px] font-semibold text-gray-500'}>Folders</p>
             <button type="button" onClick={() => onNewFolder(null)}
               className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-meta font-medium text-accent-600 dark:text-accent-400 hover:bg-accent-500/10 transition-colors">
               <Plus size={13} strokeWidth={2.4} /> New
             </button>
           </div>
+          <div className={clsx(large && tree.length > 0 && 'mx-4 rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden divide-y divide-gray-100 dark:divide-white/[0.06]')}>
 
           {tree.filter(fo => !hidden.has(fo.id)).map(fo => (
             <FolderRow key={fo.id} folder={fo} active={current === fo.id} row={row} large={large}
@@ -265,11 +312,13 @@ function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, on
               onToggle={() => setCollapsed(s => { const x = new Set(s); x.has(fo.id) ? x.delete(fo.id) : x.add(fo.id); return x })}
               onPick={() => onPick(fo.id)} onNewSub={() => onNewFolder(fo.id)} onEdit={() => onEdit(fo)} onDelete={() => onDelete(fo)} />
           ))}
+          </div>
           {tree.length === 0 && (
-            <p className="px-2.5 pt-1 text-meta text-gray-500">Group notes into folders like Work, Ideas or Journal. Folders can go inside folders.</p>
+            <p className={clsx('pt-1 text-meta text-gray-500', large ? 'px-5' : 'px-2.5')}>Group notes into folders like Work, Ideas or Journal. Folders can go inside folders.</p>
           )}
         </div>
       </nav>
+      {large && onNewNote && <NewNoteFab onClick={onNewNote} />}
     </div>
   )
 }
@@ -304,7 +353,7 @@ function FolderRow({ folder, active, row, large, count, expandable, open, onTogg
   return (
     <SwipeCard menu={menu}>
       <PaneRow active={active} onClick={onPick} className={row} chevron={large} count={count}
-        style={{ paddingLeft: 10 + folder.depth * 14 }}
+        style={{ paddingLeft: (large ? 6 : 10) + folder.depth * 14 }}
         icon={
           <>
             <button type="button" aria-label={open ? 'Collapse' : 'Expand'} onClick={e => { e.stopPropagation(); onToggle() }}
@@ -336,18 +385,62 @@ function MenuItem({ onClick, danger, children }) {
   )
 }
 
-function ListPane({ sort, setSort, title, folder, notes, loading, trash, selected, folders, actions, query, setQuery, canCreate, onNew, onOpen, onBack }) {
+function NewNoteFab({ onClick }) {
+  return (
+    <Pressable onClick={onClick} aria-label="New note"
+      className="md:hidden absolute right-4 z-10 w-[52px] h-[52px] rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center shadow-lg"
+      style={{ bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }}>
+      <PenSquare size={20} />
+    </Pressable>
+  )
+}
+
+// Pinned · Today · Yesterday · Previous 7 days · Earlier (when sorted by last edited).
+function groupNotes(notes, pinnedTop) {
+  const out = [], add = (label, n) => { const g = out.at(-1); if (g?.label === label) g.items.push(n); else out.push({ label, items: [n] }) }
+  const week = Date.now() - 7 * 864e5
+  for (const n of notes) {
+    const d = new Date(n.updated_at)
+    add(pinnedTop && n.pinned ? 'Pinned' : isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : d.getTime() > week ? 'Previous 7 days' : 'Earlier', n)
+  }
+  return out
+}
+
+function ListPane({ sort, setSort, title, folder, notes, loading, trash, selected, folders, actions, query, setQuery, canCreate, onNew, onOpen, onBack, grouped, switcher, chips, current, onPick }) {
+  const [switchOpen, setSwitchOpen] = useState(false)
+  const groups = grouped ? groupNotes(notes, sort.pinnedTop) : [{ label: null, items: notes }]
+  const row = note => (
+    <m.li key={note.id} layout="position" transition={spring.snappy}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
+      <NoteRow note={note} active={note.id === selected} trash={trash} folders={folders} currentFolderId={folder?.id} actions={actions} onOpen={() => onOpen(note.id)} />
+    </m.li>
+  )
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <div className="flex items-center gap-1 px-2 h-12 shrink-0">
+      <div className={clsx('flex items-center gap-1 px-2 shrink-0 relative', switcher ? 'h-14 border-b border-gray-100 dark:border-white/[0.06] mb-2' : 'h-12')}>
         {onBack && (
           <Pressable onClick={onBack} aria-label="Back" className="flex items-center text-accent-600 dark:text-accent-400 text-body font-medium h-10 pr-1">
-            <ChevronLeft size={22} /> Folders
+            <ChevronLeft size={22} /> Notes
           </Pressable>
         )}
-        <h2 className="flex-1 truncate text-title text-gray-900 dark:text-white px-1">
-          {folder?.icon && <span className="mr-1.5">{folder.icon}</span>}{title}
-        </h2>
+        {switcher ? (
+          <div className="flex-1 min-w-0 flex items-center gap-1.5">
+            <button type="button" onClick={() => setSwitchOpen(o => !o)} aria-expanded={switchOpen} aria-label="Switch folder"
+              className="min-w-0 inline-flex items-center gap-1.5 h-9 px-2 rounded-lg hover:bg-gray-900/[0.04] dark:hover:bg-white/5 text-[15px] font-semibold text-gray-900 dark:text-white">
+              {folder?.icon && <span>{folder.icon}</span>}<span className="truncate">{title}</span>
+              <ChevronDown size={14} className={clsx('text-gray-500 shrink-0 transition-transform', switchOpen && 'rotate-180')} />
+            </button>
+            <span className="text-meta text-gray-500 tabular-nums">{notes.length}</span>
+            <Popover open={switchOpen} onClose={() => setSwitchOpen(false)} origin="top left"
+              className="absolute left-2 top-12 z-50 w-64 max-h-[70vh] overflow-y-auto py-1.5 rounded-xl bg-white dark:bg-gray-900 shadow-xl ring-1 ring-black/10 dark:ring-white/10">
+              <div onClick={e => { if (e.target.closest('[role=button]') && !e.target.closest('button[aria-label]')) setSwitchOpen(false) }}>{switcher}</div>
+            </Popover>
+          </div>
+        ) : (
+          <h2 className="flex-1 truncate text-title text-gray-900 dark:text-white px-1">
+            {folder?.icon && <span className="mr-1.5">{folder.icon}</span>}{title}
+          </h2>
+        )}
         {!trash && <SortMenu sort={sort} setSort={setSort} />}
         {canCreate && (
           <Pressable onClick={onNew} aria-label="New note" className="w-9 h-9 rounded-lg flex items-center justify-center text-accent-600 dark:text-accent-400 hover:bg-gray-900/5 dark:hover:bg-white/5">
@@ -363,24 +456,34 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
           {query && <button onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-500"><X size={14} /></button>}
         </div>
       </div>
+      {chips && (
+        <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 shrink-0 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)]">
+          {chips.map(c => (
+            <button key={c.id} type="button" onClick={() => onPick(c.id)} aria-pressed={current === c.id}
+              className={clsx('shrink-0 h-7 px-2.5 rounded-full border text-[12px] font-medium whitespace-nowrap transition-colors',
+                current === c.id ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white' : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 hover:border-gray-300')}>
+              {c.icon && <span className="mr-1">{c.icon}</span>}{c.label}
+            </button>
+          ))}
+        </div>
+      )}
       {trash && <p className="px-4 pb-2 text-meta text-gray-500">Notes in Trash are deleted after {TRASH_DAYS} days.</p>}
       <div className="flex-1 overflow-y-auto px-2 pb-6">
         {loading ? <p className="px-3 py-6 text-meta text-gray-500">Loading…</p>
           : notes.length === 0 ? (
             <p className="px-3 py-10 text-center text-meta text-gray-500">{query ? 'No matches' : trash ? 'Trash is empty' : 'No notes here yet'}</p>
           ) : (
-            <ul className="space-y-0.5">
-              <AnimatePresence initial={false}>
-                {notes.map(note => (
-                  <m.li key={note.id} layout="position" transition={spring.snappy}
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-                    <NoteRow note={note} active={note.id === selected} trash={trash} folders={folders} currentFolderId={folder?.id} actions={actions} onOpen={() => onOpen(note.id)} />
-                  </m.li>
-                ))}
-              </AnimatePresence>
-            </ul>
+            groups.map(g => (
+              <div key={g.label || 'all'}>
+                {g.label && <p className="px-3 pt-3 pb-1 text-[11.5px] font-semibold text-gray-500">{g.label}</p>}
+                <ul className="space-y-0.5">
+                  <AnimatePresence initial={false}>{g.items.map(row)}</AnimatePresence>
+                </ul>
+              </div>
+            ))
           )}
       </div>
+      {!switcher && canCreate && <NewNoteFab onClick={onNew} />}
     </div>
   )
 }
@@ -424,20 +527,16 @@ function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpe
     >
       <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen() }}
         className={clsx('px-3 py-2.5 rounded-lg cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent-400 transition-colors',
-          active ? 'bg-accent-500/10 dark:bg-accent-400/15' : 'bg-white dark:bg-gray-950 md:bg-transparent md:dark:bg-transparent hover:bg-gray-900/[0.04] dark:hover:bg-white/5')}>
+          active ? 'bg-gray-900/[0.06] dark:bg-white/[0.08]' : 'bg-white dark:bg-gray-950 md:bg-transparent md:dark:bg-transparent hover:bg-gray-900/[0.04] dark:hover:bg-white/5')}>
         <div className="flex items-center gap-1.5">
           {note.pinned && <Pin size={12} className="text-accent-500 shrink-0" fill="currentColor" />}
-          <p className="flex-1 truncate text-body font-medium text-gray-900 dark:text-white">{note.title || 'Untitled'}</p>
+          <p className="flex-1 truncate text-[14px] font-semibold text-gray-900 dark:text-white">{note.title || 'Untitled'}</p>
         </div>
-        <p className="mt-0.5 text-meta text-gray-500 dark:text-gray-400 line-clamp-2">
-          <span className="text-gray-500 dark:text-gray-400 mr-1.5">{stamp}</span>{preview || 'No text'}
+        <p className="mt-0.5 text-[12.5px] leading-snug text-gray-500 dark:text-gray-400 line-clamp-2">{preview || 'No text'}</p>
+        <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-gray-500 dark:text-gray-400 tabular-nums min-w-0">
+          <span>{stamp}</span>
+          {home && <><span>·</span><i className="w-[7px] h-[7px] rounded-[2px] shrink-0" style={{ background: home.color || '#8B5CF6' }} /><span className="truncate">{home.name}</span></>}
         </p>
-        {home && (
-          <p className="mt-1 inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-md text-[11px] text-gray-500 dark:text-gray-400"
-            style={{ background: (home.color || '#8B5CF6') + '1f' }}>
-            <span>{home.icon || '📁'}</span><span className="truncate">{home.name}</span>
-          </p>
-        )}
       </div>
     </SwipeCard>
   )

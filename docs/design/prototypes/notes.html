@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Notes prototype</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e4e4e7; padding: 20px; -webkit-font-smoothing: antialiased }
+button, input { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.5 system-ui; color: #555; margin: 0 0 12px 2px; max-width: 1400px }
+.bar { margin-bottom: 14px; display: flex; gap: 8px } .bar button { font: 600 12px system-ui; padding: 6px 10px; border-radius: 8px; background: #fff; border: 1px solid #ccc } .bar .on { background: #111; color: #fff }
+.stage { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start } .label { font: 600 12px system-ui; color: #777; margin-bottom: 8px }
+.light { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --side:#fafafa; --hover:#f2f2f5; --sel:#f1f1f4; --acc:#9333ea; --pill:#111; --pillt:#fff }
+.dark { --ink:#f4f4f5; --ink2:#d4d4d8; --mute:#91919b; --line:#27272a; --bg:#09090b; --soft:#111113; --side:#0d0d0f; --hover:#1f1f23; --sel:#1c1c20; --acc:#c084fc; --pill:#fff; --pillt:#111 }
+.app { background: var(--bg); color: var(--ink); border-radius: 14px; overflow: hidden; position: relative; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); display: flex }
+.desk { width: 1060px; height: 700px } .phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111; flex-direction: column }
+/* panes */
+.folders { width: 220px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; flex-shrink: 0 }
+.ph { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); flex-shrink: 0 } .ph h1 { font-size: 17px; font-weight: 620 } .ph .c { color: var(--mute); font-size: 12px } .ph .sp { flex: 1 }
+.icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--mute); font-size: 15px } .icon:hover { background: var(--hover); color: var(--ink) }
+.grp { font-size: 11.5px; font-weight: 600; color: var(--mute); padding: 14px 16px 4px; display: flex; justify-content: space-between } .grp button { color: var(--mute); font-weight: 500 } .grp button:hover { color: var(--ink) }
+.fr { display: flex; align-items: center; gap: 9px; margin: 1px 8px; padding: 6px 8px; border-radius: 8px; font-size: 13.5px; color: var(--ink2); width: calc(100% - 16px); text-align: left } .fr:hover { background: var(--hover) } .fr.on { background: var(--sel); color: var(--ink); font-weight: 550 }
+.fr .ic { width: 18px; text-align: center; font-size: 13px; color: var(--mute) } .fr .n { margin-left: auto; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums } .fr.sub { padding-left: 26px }
+.list { width: 330px; border-right: 1px solid var(--line); display: flex; flex-direction: column; flex-shrink: 0 }
+.search { margin: 10px 12px 4px; height: 34px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 13.5px; color: var(--mute) } .search input { flex: 1; color: var(--ink) } .search input::placeholder { color: var(--mute) }
+.scroll { flex: 1; overflow-y: auto; padding: 0 8px 12px }
+.dg { font-size: 11.5px; font-weight: 600; color: var(--mute); padding: 12px 8px 4px }
+.nr { display: block; width: 100%; text-align: left; padding: 9px 10px; border-radius: 10px; margin-bottom: 1px } .nr:hover { background: var(--hover) } .nr.on { background: var(--sel) }
+.nr .t { font-size: 14px; font-weight: 600; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .nr .t .pin { color: var(--acc); font-size: 11px }
+.nr .s { font-size: 12.5px; color: var(--mute); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4 }
+.nr .m { font-size: 11.5px; color: var(--mute); margin-top: 5px; display: flex; gap: 6px; align-items: center; font-variant-numeric: tabular-nums } .nr .m i { width: 7px; height: 7px; border-radius: 2px; background: var(--c) }
+.editor { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+.eh { height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 20px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--mute); flex-shrink: 0 } .eh .crumb b { color: var(--ink); font-weight: 550 } .eh .sp { flex: 1 } .eh .st { font-size: 12px; margin-right: 6px }
+.tools { display: flex; gap: 2px; padding: 6px 16px; border-bottom: 1px solid var(--line) } .tools button { width: 32px; height: 30px; border-radius: 7px; color: var(--mute); font-size: 13px; font-weight: 600 } .tools button:hover { background: var(--hover); color: var(--ink) } .tools .div { width: 1px; background: var(--line); margin: 6px 4px }
+.doc { flex: 1; overflow-y: auto } .doc .in { max-width: 640px; margin: 0 auto; padding: 32px 32px 80px }
+.doc .when { font-size: 12px; color: var(--mute); margin-bottom: 10px } .doc h2 { font-size: 28px; font-weight: 650; letter-spacing: -.025em; margin-bottom: 14px } .doc h3 { font-size: 17px; font-weight: 620; margin: 20px 0 8px }
+.doc p { font-size: 15px; line-height: 1.7; color: var(--ink2); margin-bottom: 10px } .doc a { color: var(--acc); text-decoration: underline; text-underline-offset: 2px }
+.doc ul { list-style: none; margin-bottom: 10px } .doc li { font-size: 15px; line-height: 1.7; color: var(--ink2); display: flex; gap: 10px; align-items: baseline } .doc li .cb { width: 15px; height: 15px; border: 1.5px solid var(--mute); border-radius: 4px; transform: translateY(2px); flex-shrink: 0 } .doc li.ok .cb { background: var(--acc); border-color: var(--acc) } .doc li.ok span:last-child { color: var(--mute) }
+.empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--mute); font-size: 13.5px } .empty b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px } .empty .btn { margin-top: 14px }
+.btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--ink2); display: inline-flex; align-items: center; gap: 6px } .btn.pri { background: var(--pill); color: var(--pillt); border-color: var(--pill) } kbd { font: 11px 'Geist Variable'; opacity: .6 }
+/* desktop v2: folder switcher in the list pane, focus mode */
+.sw { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; margin-left: -10px; border-radius: 9px; font-size: 15px; font-weight: 620 } .sw:hover { background: var(--hover) } .sw .car { color: var(--mute); font-size: 11px }
+.swmenu { position: absolute; top: 50px; left: 10px; width: 260px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px -12px rgba(0,0,0,.3); padding: 6px; z-index: 20; animation: pop .16s cubic-bezier(.2,.8,.2,1) }
+@keyframes pop { from { opacity: 0; transform: scale(.97) translateY(-4px) } }
+.swmenu .grp { padding: 8px 8px 3px } .swmenu .fr { margin: 1px 0; width: 100% } .swmenu .new { color: var(--mute); font-size: 13px; padding: 7px 8px; width: 100%; text-align: left; border-top: 1px solid var(--line); margin-top: 4px }
+.recent { display: flex; gap: 6px; padding: 2px 12px 8px; overflow-x: auto; scrollbar-width: none } .recent .chip { height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; color: var(--ink2); white-space: nowrap; display: inline-flex; gap: 5px; align-items: center } .recent .chip.on { background: var(--pill); color: var(--pillt); border-color: var(--pill) }
+.list { position: relative; transition: width .3s cubic-bezier(.2,.8,.2,1), opacity .2s } .focus .list { width: 0; opacity: 0; overflow: hidden; border: 0 }
+/* phone */
+.pt { padding: 52px 18px 6px; display: flex; align-items: flex-end; justify-content: space-between } .pt h1 { font-size: 30px; font-weight: 700; letter-spacing: -.025em } .pt .back { color: var(--acc); font-size: 15px; font-weight: 500 }
+.phone .search { margin: 6px 16px 6px; height: 38px; font-size: 15px }
+.phone .scroll { padding: 0 10px 110px }
+.pinrow { display: flex; gap: 10px; overflow-x: auto; padding: 4px 16px 6px; scrollbar-width: none } .pc { flex: 0 0 150px; height: 104px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); padding: 11px 12px; text-align: left; display: flex; flex-direction: column } .pc .t { font-size: 13.5px; font-weight: 600 } .pc .s { font-size: 12px; color: var(--mute); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35 }
+.card { margin: 4px 16px 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden } .card .fr { margin: 0; width: 100%; border-radius: 0; padding: 12px 14px; font-size: 15.5px; border-bottom: 1px solid var(--line) } .card .fr:last-child { border: 0 } .card .fr .ic { font-size: 15px } .card .fr .n::after { content: '  ›'; color: var(--mute) }
+.phone .grp { padding: 18px 20px 6px; font-size: 12.5px }
+.phone .nr { padding: 12px 10px; border-radius: 0; border-bottom: 1px solid var(--line); margin: 0 6px; width: calc(100% - 12px) } .phone .nr .t { font-size: 15.5px } .phone .nr .s { font-size: 13.5px }
+.fab { position: absolute; right: 18px; bottom: 100px; width: 50px; height: 50px; border-radius: 16px; background: var(--pill); color: var(--pillt); font-size: 22px; display: grid; place-items: center; box-shadow: 0 10px 24px -8px rgba(0,0,0,.4) }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px 26px; font-size: 10.5px; color: var(--mute); text-align: center }
+.tabbar .on { color: var(--acc); font-weight: 600 } .tabbar .plus { width: 46px; height: 46px; border-radius: 15px; background: var(--pill); color: var(--pillt); font-size: 24px; display: grid; place-items: center; margin: -4px auto 0 }
+.tabbar span { display: flex; flex-direction: column; gap: 3px; align-items: center } .tabbar span::before { content: ''; width: 20px; height: 20px; border-radius: 6px; background: currentColor; opacity: .25 } .tabbar .p::before { display: none }
+</style>
+</head>
+<body>
+<p class="hint"><b>Notes v2.</b> <b>Desktop now has only two panes</b>, the list and the editor, beside the app sidebar. Folders aren't a third column any more. Click the list title (“▤ All notes ▾”) to open a <b>folder switcher</b> with Library, Folders and + New folder. Quick chips under search jump to All, Pinned and your top-level folders. Click ‹ in the editor (⌘\\) for <b>focus mode</b>: the list slides away and the note goes full width. (Older notes below about a Folders pane no longer apply on desktop.) <b>Folders</b>: the 56 px header row lines up with the other panes, plain “Library” and “Folders” labels, a soft pill for the selected row. <b>List</b>: the folder name and count up top, search, and sort under ⋯. Notes are grouped into <b>Pinned · Today · Yesterday · Previous 7 days · Earlier</b>. Each row shows a 2-line preview plus the time and folder. <b>Editor</b>: a breadcrumb (Work › Sprint plan), the save state, Pin and ⋯, a quieter toolbar, and a calmer page (28 px title, 15 px text, 640 px wide). With no note open: “No note selected” and New note ⌘N. <b>Phone</b>: the Notes home gets a search box, pinned notes as cards, then Library and Folders in grouped lists. A folder opens a date-grouped list with a floating New note button. Click folders and notes to try it.</p>
+<div class="bar"><button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></div>
+<div class="stage">
+  <div><div class="label">Desktop</div><div class="app desk light" id="deskwrap" style="width:1240px"><div style="width:180px;border-right:1px solid var(--line);background:var(--side);padding:16px 12px;font-size:13px;color:var(--mute);flex-shrink:0;line-height:2.2"><b style="color:var(--ink)">TrackU</b><br>Board<br>Today<br>Calendar<br><span style="color:var(--ink);font-weight:600">Notes</span><br>Routines<br>Stats</div><div id="desk" style="display:flex;flex:1;min-width:0"></div></div></div>
+  <div><div class="label">iPhone — Notes home</div><div class="app phone light" id="ph1"></div></div>
+  <div><div class="label">iPhone — folder</div><div class="app phone light" id="ph2"></div></div>
+</div>
+<script>
+const F = [{ id: 'work', name: 'Work', ic: '💼', c: '#3b82f6' }, { id: 'ideas', name: 'Ideas', ic: '💡', c: '#eab308', sub: 1 }, { id: 'movies', name: 'Movies', ic: '🎬', c: '#8b5cf6' }, { id: 'travel', name: 'Travel', ic: '✈️', c: '#10b981' }]
+const N = [
+  { id: 1, t: 'Sprint plan', s: 'Goals: ship notes this week. Review the activity log, then the task window polish.', f: 'work', when: 'Today', time: '10:42', pin: 1 },
+  { id: 2, t: 'Goa trip', s: 'Flights Dec 18 · hotel near Anjuna · rent a scooter · list of cafés from Priya', f: 'travel', when: 'Today', time: '09:15', pin: 1 },
+  { id: 3, t: 'Reminders — frequency ideas', s: 'Daily digest at 9am, nudge before deadline, snooze options 1h / tonight / tomorrow', f: 'ideas', when: 'Yesterday', time: 'Yesterday' },
+  { id: 4, t: 'Hollywood watchlist', s: 'Dune Part Two, Oppenheimer, Past Lives, Anatomy of a Fall', f: 'movies', when: 'Yesterday', time: 'Yesterday' },
+  { id: 5, t: 'CleverTap events audit', s: 'Drop duplicate CHARGED fires; merge page_viewed variants; keep cta_clicked', f: 'work', when: 'Previous 7 days', time: 'Thu' },
+  { id: 6, t: '1:1 notes', s: 'Career goals, design system ownership, Q1 OKRs', f: 'work', when: 'Previous 7 days', time: 'Mon' },
+  { id: 7, t: 'Gift ideas', s: 'Mom — silk scarf, Dad — running shoes', f: 'ideas', when: 'Earlier', time: 'Nov 12' },
+]
+let folder = 'all', open = 1
+const fo = id => F.find(f => f.id === id)
+const notes = () => N.filter(n => folder === 'all' || (folder === 'pinned' ? n.pin : n.f === folder))
+const title = () => folder === 'all' ? 'All notes' : folder === 'pinned' ? 'Pinned' : fo(folder).name
+function groups(list) {
+  const out = []; const pins = list.filter(n => n.pin && folder !== 'pinned'); if (pins.length) out.push(['Pinned', pins])
+  for (const g of ['Today', 'Yesterday', 'Previous 7 days', 'Earlier']) { const l = list.filter(n => n.when === g && !(n.pin && folder !== 'pinned')); if (l.length) out.push([g, l]) }
+  return out
+}
+const row = n => `<button class="nr ${n.id === open ? 'on' : ''}" data-note="${n.id}"><div class="t">${n.pin ? '<span class="pin">●</span>' : ''}${n.t}</div><div class="s">${n.s}</div><div class="m">${n.time} · <i style="--c:${fo(n.f).c}"></i>${fo(n.f).name}</div></button>`
+const fr = (id, ic, name, n, cls = '') => `<button class="fr ${cls} ${folder === id ? 'on' : ''}" data-folder="${id}"><span class="ic">${ic}</span>${name}<span class="n">${n}</span></button>`
+let menu = false, focus = false
+function desk() {
+  const n = N.find(x => x.id === open), list = notes()
+  const quick = [['all', 'All'], ['pinned', 'Pinned'], ...F.filter(f => !f.sub).map(f => [f.id, f.ic + ' ' + f.name])]
+  return `<div class="list"><div class="ph"><button class="sw" data-menu>${folder === 'all' ? '▤' : folder === 'pinned' ? '●' : folder === 'trash' ? '🗑' : fo(folder).ic} ${title()} <span class="car">▾</span></button><span class="c">${list.length}</span><span class="sp"></span><button class="icon" title="Sort">⋯</button><button class="icon" title="New note ⌘N" style="color:var(--ink)">✎</button></div>
+    ${menu ? `<div class="swmenu"><div class="grp">Library</div>${fr('all', '▤', 'All notes', N.length)}${fr('pinned', '●', 'Pinned', N.filter(x => x.pin).length)}${fr('trash', '🗑', 'Trash', '')}<div class="grp">Folders</div>${F.map(f => fr(f.id, f.ic, f.name, N.filter(x => x.f === f.id).length, f.sub ? 'sub' : '')).join('')}<button class="new">＋ New folder</button></div>` : ''}
+    <label class="search">⌕ <input placeholder="Search notes" /></label>
+    <div class="recent">${quick.map(([id, l]) => `<button class="chip ${folder === id ? 'on' : ''}" data-folder="${id}">${l}</button>`).join('')}</div>
+    <div class="scroll">${groups(list).map(([g, l]) => `<div class="dg">${g}</div>${l.map(row).join('')}`).join('')}</div></div>
+  <div class="editor">${n ? `<div class="eh"><button class="icon" data-focus title="${focus ? 'Show list' : 'Hide list'}  ⌘\\">${focus ? '›' : '‹'}</button><span class="crumb">${fo(n.f).ic} ${fo(n.f).name} › <b>${n.t}</b></span><span class="sp"></span><span class="st">Saved</span><button class="icon" title="Pin" style="color:${n.pin ? 'var(--acc)' : ''}">●</button><button class="icon">⋯</button></div>
+    <div class="tools"><button>H1</button><button>H2</button><span class="div"></span><button>B</button><button><i>I</i></button><span class="div"></span><button>☑</button><button>•</button><button>{ }</button><button>🔗</button></div>
+    <div class="doc"><div class="in"><div class="when">Edited today at ${n.time}</div><h2>${n.t}</h2><h3>Goals</h3><p>${n.s}</p>
+    <ul><li class="ok"><span class="cb"></span><span>Activity log on tasks</span></li><li><span class="cb"></span><span>Task window polish</span></li><li><span class="cb"></span><span>Ship Today screen</span></li></ul>
+    <p>Design notes live in <a>docs/design</a>. Keep the Ledger look everywhere.</p></div></div>`
+    : `<div class="empty"><div><b>No note selected</b>Pick one from the list, or start a new note.<br><button class="btn pri">＋ New note <kbd>⌘N</kbd></button></div></div>`}</div>`
+}
+function ph1() {
+  return `<div class="pt"><h1>Notes</h1><button class="icon" style="color:var(--acc)">⋯</button></div><label class="search">⌕ <input placeholder="Search all notes" /></label>
+  <div class="scroll" style="padding:0 0 110px"><div class="grp">Pinned</div><div class="pinrow">${N.filter(n => n.pin).map(n => `<button class="pc"><span class="t">${n.t}</span><span class="s">${n.s}</span></button>`).join('')}</div>
+  <div class="grp">Library</div><div class="card">${fr('all', '▤', 'All notes', N.length)}${fr('trash', '🗑', 'Trash', '')}</div>
+  <div class="grp">Folders <button style="color:var(--acc)">＋ New</button></div><div class="card">${F.map(f => fr(f.id, f.ic, f.name, N.filter(x => x.f === f.id).length, '')).join('')}</div></div>
+  <button class="fab">✎</button><div class="tabbar"><span>Today</span><span>Board</span><span class="p"><b class="plus">+</b></span><span>Calendar</span><span class="on">More</span></div>`
+}
+function ph2() {
+  const keep = folder; if (folder === 'all' || folder === 'pinned' || folder === 'trash') folder = 'work'
+  const list = notes(), t = title(); const html = `<div class="pt" style="padding-bottom:0"><button class="back">‹ Notes</button><span></span></div><div class="pt" style="padding-top:4px"><h1>${t}</h1><button class="icon">⋯</button></div>
+  <label class="search">⌕ <input placeholder="Search ${t}" /></label><div class="scroll">${groups(list).map(([g, l]) => `<div class="dg" style="padding-left:14px">${g}</div>${l.map(row).join('')}`).join('')}</div>
+  <button class="fab">✎</button><div class="tabbar"><span>Today</span><span>Board</span><span class="p"><b class="plus">+</b></span><span>Calendar</span><span class="on">More</span></div>`
+  folder = keep; return html
+}
+function render() { desk_.innerHTML = desk(); document.getElementById('deskwrap').classList.toggle('focus', focus); p1.innerHTML = ph1(); p2.innerHTML = ph2() }
+const desk_ = document.getElementById('desk'), p1 = document.getElementById('ph1'), p2 = document.getElementById('ph2')
+document.addEventListener('click', e => {
+  const t = e.target
+  if (t.closest('[data-theme]')) { const th = t.closest('[data-theme]').dataset.theme; document.querySelectorAll('.app, #desk').forEach(a => { a.classList.remove('light', 'dark'); a.classList.add(th) }); document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === th)); return }
+  if (t.closest('[data-menu]')) { menu = !menu; return render() }
+  if (t.closest('[data-focus]')) { focus = !focus; return render() }
+  if (t.closest('[data-folder]')) { menu = false; folder = t.closest('[data-folder]').dataset.folder; open = folder === 'trash' ? null : notes()[0]?.id ?? null; return render() }
+  if (t.closest('[data-note]')) { open = +t.closest('[data-note]').dataset.note; return render() }
+})
+render()
+</script>
+</body>
+</html>
