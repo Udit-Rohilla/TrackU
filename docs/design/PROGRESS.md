@@ -38,3 +38,12 @@
 ## 1 Dec 2026 — Phase 4 starts: Today (built, uncommitted)
 - Prototype `prototypes/today.html` approved. Built in `src/pages/TodayPage.jsx` (data logic kept): Ledger list rows; "Working on" panel (running or paused task, live h:mm:ss clock, Pause/Resume, Done); sections In progress · Overdue (red) · Due today (+ inline "Add a task for today", tagged with the active tag filter) · Done today (folded, remembered); progress bar "x of y done"; Board-style tag chips with counts; Sort + priority filter merged into one Display menu; completion moment = Board's (check pop 420 ms → Done today, Undo). Fetch now also loads tasks completed today.
 - Verified (stubbed harness): desktop + phone render, complete → Done today + progress + Undo toast, Pause → On hold/Resume, no horizontal overflow at 375 px, no console errors. Build OK; lint errors 11 (≤ baseline 14). Not verified: real data, real iPhone, swipe gesture, quick add (stub can't insert), dark mode.
+- Today pushed (57907a2).
+
+## 1 Dec 2026 — Dark pass, step 1 (uncommitted)
+- Dark greys were Tailwind's navy-tinted gray (task window and cards read blue on a black page). Greys now come from CSS variables: light = Tailwind gray (unchanged), dark = zinc (neutral). `color-scheme: dark` on `.dark` so date pickers/scrollbars/form controls go dark. iOS theme-color → #09090b.
+- Verified (harness): Board, task window, Today in dark are neutral; light-mode greys identical. Build OK.
+- Next in the pass: card/lane separation and contrast check (WCAG) on Board/Today/task window, accent tints in dark, then login screen.
+- Contrast audit (script: every text node vs its real background, WCAG AA) in dark on Board, Today, task window: grey-500 secondary text was 3.1–4.1:1 → dark --gray-500 raised to 145 145 155; task-window tag chips were hardcoded light grey → theme-aware with tag colour dot. Re-audit: no failures (except the white "!" on the orange Urgent badge, 2.8:1, same in light; left as an icon).
+- Login prototype `prototypes/login.html` (light, dark, iPhone) — awaiting approval.
+- Login built (`src/pages/AuthPage.jsx`) from the approved prototype: Google first, labelled fields, Show/Hide, Forgot? beside the label, ink primary button, plain-word errors (Supabase messages mapped), sign-up 8-char check + "confirm your email" notice, phone layout without a card. Verified (harness, signed-out stub): desktop light, iPhone dark, wrong-password message, no overflow at 375 px. Build + lint OK. Not verified: real Google/email sign-in.

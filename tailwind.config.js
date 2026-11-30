@@ -11,7 +11,11 @@ export default {
   theme: {
     extend: {
       // Brand accent. Every accent-* class in the app reads from here.
+      // Greys read CSS variables: Tailwind's cool grey in light mode, a neutral
+      // (zinc) grey in dark mode so surfaces don't turn navy. Set in index.css.
       colors: {
+        gray: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
+          .map(k => [k, `rgb(var(--gray-${k}) / <alpha-value>)`])),
         accent: {
           50:  '#faf5ff',
           100: '#f3e8ff',

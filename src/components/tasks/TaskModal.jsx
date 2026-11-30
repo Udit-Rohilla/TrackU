@@ -632,9 +632,9 @@ const [selectedTagIds, setSelectedTagIds] = useState(
         <div className="flex flex-wrap items-center gap-2">
           {allTags.filter(t => selectedTagIds.has(t.id)).map(tag => (
             <span key={tag.id}
-              className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium"
-              style={{ backgroundColor: '#F3F4F6', color: '#6B7280' }}
+              className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-200"
             >
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
               {tag.name}
               <button
                 onClick={() => toggleTag(tag.id)}
