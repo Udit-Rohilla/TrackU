@@ -34,3 +34,7 @@
 - Task window review: all findings fixed/checked (reviews/2026-11-30-task-window.md).
 - Reverted ≤3-column stretch (always 340 px); comment box auto-grows; Recurring toggle knob fixed (off = left).
 - Tags row: one-tap pill chips with colour dot + open-task count, active = filled dark, tap again = All, edge fade for scroll. Verified desktop + phone (read-only).
+
+## 1 Dec 2026 — Phase 4 starts: Today (built, uncommitted)
+- Prototype `prototypes/today.html` approved. Built in `src/pages/TodayPage.jsx` (data logic kept): Ledger list rows; "Working on" panel (running or paused task, live h:mm:ss clock, Pause/Resume, Done); sections In progress · Overdue (red) · Due today (+ inline "Add a task for today", tagged with the active tag filter) · Done today (folded, remembered); progress bar "x of y done"; Board-style tag chips with counts; Sort + priority filter merged into one Display menu; completion moment = Board's (check pop 420 ms → Done today, Undo). Fetch now also loads tasks completed today.
+- Verified (stubbed harness): desktop + phone render, complete → Done today + progress + Undo toast, Pause → On hold/Resume, no horizontal overflow at 375 px, no console errors. Build OK; lint errors 11 (≤ baseline 14). Not verified: real data, real iPhone, swipe gesture, quick add (stub can't insert), dark mode.

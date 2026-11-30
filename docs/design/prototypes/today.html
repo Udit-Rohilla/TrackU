@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Today prototype</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+:root { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --hover:#f2f2f5; --acc:#6d28d9; --red:#dc2626; --amber:#d97706; --spring:cubic-bezier(.32,1.25,.5,1); --out:cubic-bezier(.2,.8,.2,1) }
+@media (prefers-color-scheme: dark) { :root { --ink:#f4f4f6; --ink2:#c9c9d1; --mute:#8b8b98; --line:#24242c; --bg:#0c0c11; --soft:#121218; --hover:#1f1f28; --acc:#a78bfa; --red:#f87171; --amber:#fbbf24 } }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e9e9ec; color: var(--ink); padding: 20px; -webkit-font-smoothing: antialiased }
+@media (prefers-color-scheme: dark) { body { background: #050507 } }
+button, input { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.5 system-ui; color: #666; margin: 0 0 14px 2px; max-width: 1300px }
+.stage { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap }
+.app { background: var(--bg); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); display: flex; flex-direction: column; position: relative }
+.desk { width: 960px; height: 760px }
+.phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111 }
+.label { font: 600 12px system-ui; color: #888; margin-bottom: 8px }
+
+/* header */
+.hd { padding: 22px 28px 12px; display: flex; align-items: flex-end; gap: 12px }
+.phone .hd { padding: 54px 18px 8px }
+.hd h1 { font-size: 26px; font-weight: 650; letter-spacing: -.025em } .hd .sub { color: var(--mute); font-size: 13.5px; margin-bottom: 4px }
+.hd .sp { flex: 1 }
+.btn { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--ink2) } .btn:hover { background: var(--hover) }
+.btn.pri { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.prog { margin: 0 28px 12px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums }
+.phone .prog { margin: 0 18px 10px }
+.prog .bar { flex: 1; height: 4px; border-radius: 4px; background: var(--hover); overflow: hidden } .prog .bar i { display: block; height: 100%; background: var(--acc); border-radius: 4px; transition: width .5s var(--out) }
+
+/* tag chips (same as Board) + display menu */
+.chips { display: flex; gap: 6px; padding: 0 28px 12px; overflow-x: auto; align-items: center; scrollbar-width: none }
+.phone .chips { padding: 0 18px 10px }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; color: var(--ink2) }
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink) } .chip b { font-weight: 500; opacity: .6 }
+.chip .d { width: 7px; height: 7px; border-radius: 2px; background: var(--c) }
+.chips .sp { flex: 1 }
+
+.scroll { flex: 1; overflow-y: auto; padding: 0 28px 40px } .phone .scroll { padding: 0 12px 110px }
+
+/* Now card */
+.now { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 4px 0 18px; background: var(--soft); display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center }
+.now .k { font-size: 11.5px; color: var(--amber); font-weight: 600; display: flex; align-items: center; gap: 6px } .now .k::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); animation: pulse 1.6s infinite }
+@keyframes pulse { 50% { opacity: .35 } }
+.now .t { font-size: 16px; font-weight: 600; letter-spacing: -.01em; grid-column: 1 }
+.now .clock { grid-row: 1 / span 2; grid-column: 2; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em }
+.now .acts { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 8px }
+.now.paused .k { color: var(--mute) } .now.paused .k::before { background: var(--mute); animation: none } .now.paused .clock { color: var(--mute) }
+
+/* sections + rows (Ledger) */
+.sec { margin-bottom: 18px }
+.sh { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; padding: 6px 4px; color: var(--ink2); cursor: pointer; user-select: none }
+.sh b { font-weight: 500; color: var(--mute) } .sh .chev { margin-left: auto; color: var(--mute); transition: transform .2s var(--out) } .sec.fold .chev { transform: rotate(-90deg) } .sec.fold .rows { display: none }
+.sh.red { color: var(--red) }
+.rows { border-top: 1px solid var(--line) }
+.row { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--line); font-size: 14px; position: relative; cursor: pointer; transition: background .12s }
+.row:hover { background: var(--hover) }
+.row .meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums }
+.row .meta .late { color: var(--red) }
+.phone .row { grid-template-columns: 22px 1fr; padding: 12px 6px } .phone .row .meta { grid-column: 2; margin-top: -2px }
+.tg { display: inline-flex; align-items: center; gap: 5px } .tg i { width: 7px; height: 7px; border-radius: 2px; background: var(--c) }
+.check { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--mute); display: grid; place-items: center; transition: transform .2s var(--spring), background .15s, border-color .15s }
+.check:hover { border-color: var(--acc) }
+.row.done .check { background: var(--acc); border-color: var(--acc); transform: scale(1.18) } .row.done .check::after { content: ''; width: 6px; height: 3px; border: solid #fff; border-width: 0 0 1.7px 1.7px; transform: rotate(-45deg) translate(1px,-1px) }
+.row.done .ttl { color: var(--mute) }
+.row.fold { animation: fold .32s var(--out) forwards } @keyframes fold { to { opacity: 0; height: 0; padding-top: 0; padding-bottom: 0; border-width: 0 } }
+.bars { display: inline-flex; gap: 1.5px; align-items: flex-end; height: 11px } .bars i { width: 3px; background: currentColor; border-radius: 1px; opacity: .3 } .bars i:nth-child(1) { height: 5px } .bars i:nth-child(2) { height: 8px } .bars i:nth-child(3) { height: 11px }
+.bars.l1 i:nth-child(1), .bars.l2 i:nth-child(-n+2), .bars.l3 i { opacity: 1 }
+.urgent { width: 13px; height: 13px; border-radius: 3px; background: #f97316; color: #fff; font-size: 10px; font-weight: 700; display: inline-grid; place-items: center }
+.add { display: flex; align-items: center; gap: 10px; padding: 10px 4px; color: var(--mute); font-size: 14px; width: 100% } .add:hover { color: var(--ink) }
+.add input { flex: 1; color: var(--ink) }
+.empty { padding: 40px 0; text-align: center; color: var(--mute); font-size: 14px } .empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px }
+
+/* swipe hint on phone */
+.row .swipe { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--acc); opacity: .12; border-radius: 8px; transition: width .3s var(--out) }
+
+/* toast */
+.toast { position: absolute; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; background: var(--ink); color: var(--bg); font-size: 13px; padding: 9px 14px; border-radius: 10px; display: flex; gap: 14px; transition: .25s var(--out); pointer-events: none }
+.toast.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto } .toast button { color: var(--acc); font-weight: 600 }
+.phone .toast { bottom: 100px }
+
+/* phone tab bar */
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px 26px; font-size: 10.5px; color: var(--mute); text-align: center }
+.tabbar .on { color: var(--acc); font-weight: 600 } .tabbar .plus { width: 46px; height: 46px; border-radius: 15px; background: var(--acc); color: #fff; font-size: 24px; display: grid; place-items: center; margin: -4px auto 0 }
+.tabbar span { display: flex; flex-direction: column; gap: 3px; align-items: center } .tabbar span::before { content: ''; width: 20px; height: 20px; border-radius: 6px; background: currentColor; opacity: .25 } .tabbar .plus::before { display: none }
+
+/* display menu */
+.menu { position: absolute; z-index: 30; width: 220px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px -12px rgba(0,0,0,.3); padding: 6px; font-size: 13px; animation: pop .16s var(--out) }
+@keyframes pop { from { opacity: 0; transform: scale(.96) translateY(-4px) } }
+.menu .g { font-size: 11px; color: var(--mute); padding: 6px 8px 2px } .menu button { display: flex; width: 100%; padding: 6px 8px; border-radius: 7px; justify-content: space-between } .menu button:hover { background: var(--hover) }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation: none !important } }
+</style>
+</head>
+<body>
+<p class="hint"><b>Today, Ledger style.</b> One quiet list instead of cards. <b>Now</b> sits at the top: the task with a running timer, with Pause and Done. Then <b>Overdue</b> (red), <b>Due today</b> and <b>Done today</b> (folded). Tap a circle to complete a task: the check pops, the row folds away, the progress bar fills and Undo appears. Tag chips match the Board. Sort and the priority filter move into one <b>Display</b> menu. Type in “Add a task for today” to add one. Phone: the same list with the 5-slot tab bar, and swipe right to complete.</p>
+<div class="stage">
+  <div><div class="label">Desktop</div><div class="app desk" id="desk"></div></div>
+  <div><div class="label">iPhone</div><div class="app phone" id="phone"></div></div>
+</div>
+<script>
+const TAGS = { Work: '#059669', TrackU: '#7c3aed', Personal: '#2563eb' }
+let tasks = [
+  { id: 1, t: 'Let users set reminder time and frequency', p: 'urgent', tag: 'Work', sec: 'now', secs: 2843 },
+  { id: 2, t: 'Send invoice to Acme', p: 'high', tag: 'Work', sec: 'overdue', due: 'Nov 28' },
+  { id: 3, t: 'Renew car insurance', p: 'medium', tag: 'Personal', sec: 'overdue', due: 'Yesterday' },
+  { id: 4, t: 'CleverTap events reduction', p: 'high', tag: 'Work', sec: 'today', due: '11:00' },
+  { id: 5, t: 'Book flights to Goa', p: 'medium', tag: 'Personal', sec: 'today', due: '18:00' },
+  { id: 6, t: 'Ship the Today screen prototype', p: 'low', tag: 'TrackU', sec: 'today' },
+  { id: 7, t: 'Review PR #42', p: 'medium', tag: 'TrackU', sec: 'done' },
+  { id: 8, t: 'Gym', p: 'none', tag: 'Personal', sec: 'done' },
+]
+let tag = 'All', paused = false, folded = { done: true }, last = null
+const pri = p => p === 'urgent' ? '<span class="urgent">!</span>' : p === 'none' ? '' : `<span class="bars ${{ high: 'l3', medium: 'l2', low: 'l1' }[p]}"><i></i><i></i><i></i></span>`
+const fmt = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+const vis = () => tasks.filter(x => tag === 'All' || x.tag === tag)
+const SECS = [['overdue', 'Overdue', 'red'], ['today', 'Due today', ''], ['done', 'Done today', '']]
+
+function render(root, phone) {
+  const v = vis(), done = v.filter(x => x.sec === 'done').length, total = v.length, now = v.find(x => x.sec === 'now')
+  const counts = Object.keys(TAGS).map(k => [k, tasks.filter(x => x.tag === k && x.sec !== 'done').length])
+  root.innerHTML = `
+  <div class="hd"><div><div class="sub">Tue, Dec 1</div><h1>Today</h1></div><span class="sp"></span>${phone ? '' : '<button class="btn">Search ⌘K</button><button class="btn pri" data-focus>New task <span style="opacity:.6">C</span></button>'}</div>
+  <div class="prog"><span>${done} of ${total} done</span><span class="bar"><i style="width:${total ? done / total * 100 : 0}%"></i></span></div>
+  <div class="chips"><button class="chip ${tag === 'All' ? 'on' : ''}" data-tag="All">All</button>${counts.map(([k, n]) => `<button class="chip ${tag === k ? 'on' : ''}" data-tag="${k}"><span class="d" style="--c:${TAGS[k]}"></span>${k} <b>${n}</b></button>`).join('')}<span class="sp"></span><button class="chip" data-display>Display</button></div>
+  <div class="scroll">
+    ${now ? `<div class="now ${paused ? 'paused' : ''}"><span class="k">${paused ? 'On hold' : 'Working on'}</span><span class="clock" data-clock>${fmt(now.secs)}</span><span class="t">${now.t}</span>
+      <span class="acts"><button class="btn" data-pause>${paused ? 'Resume' : 'Pause'}</button><button class="btn" data-done="${now.id}">Done</button><button class="btn">Open</button></span></div>` : ''}
+    ${SECS.map(([id, label, cls]) => { const list = v.filter(x => x.sec === id); if (!list.length && id !== 'today') return ''
+      return `<div class="sec ${folded[id] ? 'fold' : ''}"><div class="sh ${cls}" data-fold="${id}">${label} <b>${list.length}</b><span class="chev">▾</span></div><div class="rows">
+      ${list.map(x => `<div class="row ${x.sec === 'done' ? 'done' : ''}" data-id="${x.id}"><span class="swipe"></span><button class="check" data-done="${x.id}" aria-label="Complete"></button><span class="ttl">${x.t}</span>
+        <span class="meta">${pri(x.p)}<span class="tg"><i style="--c:${TAGS[x.tag]}"></i>${x.tag}</span>${x.due ? `<span class="${id === 'overdue' ? 'late' : ''}">${x.due}</span>` : ''}</span></div>`).join('')}
+      ${id === 'today' ? `<label class="add">＋ <input placeholder="Add a task for today" data-add /></label>` : ''}</div></div>` }).join('')}
+    ${!v.some(x => x.sec !== 'done') ? '<div class="empty"><b>All clear for today</b>Nothing due or in progress.</div>' : ''}
+  </div>
+  <div class="toast" data-toast><span>Done: <span data-tt></span></span><button data-undo>Undo</button></div>
+  ${phone ? '<div class="tabbar"><span class="on">Today</span><span>Board</span><span><b class="plus">+</b></span><span>Calendar</span><span>More</span></div>' : ''}`
+}
+const roots = [[document.getElementById('desk'), false], [document.getElementById('phone'), true]]
+const all = () => roots.forEach(([r, p]) => render(r, p))
+
+function complete(id) {
+  const x = tasks.find(t => t.id === id); if (!x || x.sec === 'done') return
+  roots.forEach(([r]) => { const row = r.querySelector(`.row[data-id="${id}"]`); row?.classList.add('done') })
+  setTimeout(() => {
+    roots.forEach(([r]) => r.querySelector(`.row[data-id="${id}"]`)?.classList.add('fold'))
+    setTimeout(() => { last = { x, sec: x.sec }; x.sec = 'done'; all(); toast(x.t) }, 320)
+  }, x.sec === 'now' ? 0 : 420)
+}
+function toast(t) { roots.forEach(([r]) => { const el = r.querySelector('[data-toast]'); el.querySelector('[data-tt]').textContent = t.length > 28 ? t.slice(0, 28) + '…' : t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 4000) }) }
+
+document.addEventListener('click', e => {
+  const t = e.target, root = t.closest('.app')
+  document.querySelectorAll('.menu').forEach(m => m.remove())
+  if (t.closest('[data-done]')) { e.stopPropagation(); return complete(+t.closest('[data-done]').dataset.done) }
+  if (t.closest('[data-tag]')) { const k = t.closest('[data-tag]').dataset.tag; tag = tag === k ? 'All' : k; return all() }
+  if (t.closest('[data-fold]')) { const k = t.closest('[data-fold]').dataset.fold; folded[k] = !folded[k]; return all() }
+  if (t.closest('[data-pause]')) { paused = !paused; return all() }
+  if (t.closest('[data-undo]')) { if (last) { last.x.sec = last.sec; last = null; all() } return }
+  if (t.closest('[data-focus]')) { root.querySelector('[data-add]')?.focus(); return }
+  if (t.closest('[data-display]')) {
+    const b = t.closest('[data-display]'), a = root.getBoundingClientRect(), r = b.getBoundingClientRect(), m = document.createElement('div'); m.className = 'menu'
+    m.style.top = (r.bottom - a.top + 6) + 'px'; m.style.right = (a.right - r.right) + 'px'
+    m.innerHTML = '<div class="g">Sort by</div><button>Due date ✓</button><button>Priority</button><button>Name</button><button>Newest</button><div class="g">Show</div><button>All priorities ✓</button><button>Urgent and high</button><button>Recurring only</button><button>Hide Done today</button>'
+    m.onclick = ev => ev.stopPropagation(); root.appendChild(m)
+  }
+})
+document.addEventListener('keydown', e => {
+  if (e.target.matches('[data-add]') && e.key === 'Enter' && e.target.value.trim()) { tasks.push({ id: Date.now(), t: e.target.value.trim(), p: 'none', tag: tag === 'All' ? 'Personal' : tag, sec: 'today' }); all(); document.querySelector('#desk [data-add]').focus() }
+  if (e.key.toLowerCase() === 'c' && !e.target.matches('input')) { e.preventDefault(); document.querySelector('#desk [data-add]').focus() }
+})
+// phone: swipe right to complete
+let sx = null, srow = null
+document.getElementById('phone').addEventListener('pointerdown', e => { srow = e.target.closest('.row'); sx = e.clientX })
+document.addEventListener('pointermove', e => { if (srow && sx != null) { const dx = Math.max(0, e.clientX - sx); srow.querySelector('.swipe').style.width = dx + 'px'; srow.style.transform = `translateX(${Math.min(dx, 120) * .5}px)` } })
+document.addEventListener('pointerup', e => { if (srow) { const dx = e.clientX - sx; srow.style.transform = ''; srow.querySelector('.swipe').style.width = 0; if (dx > 90) complete(+srow.dataset.id) } srow = null; sx = null })
+setInterval(() => { const n = tasks.find(x => x.sec === 'now'); if (n && !paused) { n.secs++; document.querySelectorAll('[data-clock]').forEach(c => c.textContent = fmt(n.secs)) } }, 1000)
+all()
+</script>
+</body>
+</html>
