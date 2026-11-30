@@ -477,111 +477,6 @@ const [selectedTagIds, setSelectedTagIds] = useState(
           ))}
         </div>
       </div>
-      {/* Deadline / Reminder Time */}
-      <div>
-        {form.is_recurring ? (
-          <>
-            <Label>Reminder Time</Label>
-            <div className="flex items-stretch gap-2">
-              <input
-                type="time"
-                value={minutesToTimeStr(form.recurring_reminder_minutes)}
-                onChange={e => handleReminderTimeChange(e.target.value)}
-                className={clsx(
-                  'flex-1 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 outline-none focus:border-accent-400 transition-colors',
-                  form.recurring_reminder_minutes != null ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400',
-                )}
-              />
-              {form.recurring_reminder_minutes != null && (
-                <button
-                  onClick={() => handleReminderTimeChange('')}
-                  className="shrink-0 text-xs px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-500 hover:text-red-500 hover:border-red-200 dark:hover:border-red-800 transition-colors font-medium"
-                >Clear</button>
-              )}
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">Notified at this time on each recurrence day.</p>
-          </>
-        ) : (
-          <>
-            <Label>Deadline</Label>
-            <div className="flex items-stretch gap-2">
-              <input
-                type="datetime-local"
-                value={form.deadline}
-                onChange={e => handleDeadlineChange(e.target.value)}
-                className={clsx(
-                  'flex-1 text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 outline-none focus:border-accent-400 transition-colors',
-                  form.deadline ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400',
-                )}
-              />
-              {form.deadline && (
-                <button
-                  onClick={() => handleDeadlineChange('')}
-                  className="shrink-0 text-xs px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-500 hover:text-red-500 hover:border-red-200 dark:hover:border-red-800 transition-colors font-medium"
-                >Clear</button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-      {/* Tags */}
-      <div>
-        <Label>Tags</Label>
-        <div className="flex flex-wrap items-center gap-2">
-          {allTags.filter(t => selectedTagIds.has(t.id)).map(tag => (
-            <span key={tag.id}
-              className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium"
-              style={{ backgroundColor: '#F3F4F6', color: '#6B7280' }}
-            >
-              {tag.name}
-              <button
-                onClick={() => toggleTag(tag.id)}
-                className="hover:opacity-60 transition-opacity leading-none ml-0.5"
-              >×</button>
-            </span>
-          ))}
-
-          <div className="relative" data-tag-picker>
-            <button
-              onClick={() => setShowTagPicker(p => !p)}
-              className="text-xs px-2.5 py-1 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-accent-400 dark:hover:border-accent-500 hover:text-accent-500 transition-colors"
-            >+ Add Tag</button>
-
-            {showTagPicker && (
-              <div className="absolute top-full left-0 mt-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-20 p-2 min-w-[150px] animate-fade-up">
-                {unselectedTags.length === 0 ? (
-                  <p className="text-xs text-gray-500 px-2 py-1.5">All tags added</p>
-                ) : unselectedTags.map(tag => (
-                  <button key={tag.id}
-                    onClick={() => { toggleTag(tag.id); setShowTagPicker(false) }}
-                    className="flex items-center gap-2 w-full text-left text-xs px-2 py-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                  >
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
-                    <span className="text-gray-700 dark:text-gray-300">{tag.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-      {/* Color */}
-      <div>
-        <Label>Color</Label>
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {COLORS.map(c => (
-            <button key={c}
-              onClick={() => handleFieldChange('color', form.color === c ? null : c)}
-              className="w-7 h-7 rounded-full transition-transform hover:scale-110 active:scale-95 shrink-0"
-              style={{
-                backgroundColor: c,
-                outline: form.color === c ? `3px solid ${c}` : 'none',
-                outlineOffset: 2,
-              }}
-            />
-          ))}
-        </div>
-      </div>
       {/* Recurring */}
       <div>
         <div className="flex items-center justify-between mb-1">
@@ -689,6 +584,105 @@ const [selectedTagIds, setSelectedTagIds] = useState(
             )}
           </div>
         )}
+      </div>
+      {/* Deadline / Reminder Time */}
+      <div>
+        {form.is_recurring ? (
+          <>
+            <div className="flex items-center justify-between">
+              <Label>Reminder time</Label>
+              {form.recurring_reminder_minutes != null && <button onClick={() => handleReminderTimeChange('')} className="text-[12px] text-gray-500 hover:text-red-500 mb-1.5">Clear</button>}
+            </div>
+            <div className="flex items-stretch gap-2">
+              <input
+                type="time"
+                value={minutesToTimeStr(form.recurring_reminder_minutes)}
+                onChange={e => handleReminderTimeChange(e.target.value)}
+                className={clsx(
+                  'flex-1 min-w-0 w-full text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 outline-none focus:border-accent-400 transition-colors',
+                  form.recurring_reminder_minutes != null ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400',
+                )}
+              />
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">Notified at this time on each recurrence day.</p>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between">
+              <Label>Deadline</Label>
+              {form.deadline && <button onClick={() => handleDeadlineChange('')} className="text-[12px] text-gray-500 hover:text-red-500 mb-1.5">Clear</button>}
+            </div>
+            <div className="flex items-stretch gap-2">
+              <input
+                type="datetime-local"
+                value={form.deadline}
+                onChange={e => handleDeadlineChange(e.target.value)}
+                className={clsx(
+                  'flex-1 min-w-0 w-full text-base md:text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 outline-none focus:border-accent-400 transition-colors',
+                  form.deadline ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400',
+                )}
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {/* Tags */}
+      <div>
+        <Label>Tags</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          {allTags.filter(t => selectedTagIds.has(t.id)).map(tag => (
+            <span key={tag.id}
+              className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium"
+              style={{ backgroundColor: '#F3F4F6', color: '#6B7280' }}
+            >
+              {tag.name}
+              <button
+                onClick={() => toggleTag(tag.id)}
+                className="hover:opacity-60 transition-opacity leading-none ml-0.5"
+              >×</button>
+            </span>
+          ))}
+
+          <div className="relative" data-tag-picker>
+            <button
+              onClick={() => setShowTagPicker(p => !p)}
+              className="text-xs px-2.5 py-1 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-accent-400 dark:hover:border-accent-500 hover:text-accent-500 transition-colors"
+            >+ Add Tag</button>
+
+            {showTagPicker && (
+              <div className="absolute top-full left-0 mt-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-20 p-2 min-w-[150px] animate-fade-up">
+                {unselectedTags.length === 0 ? (
+                  <p className="text-xs text-gray-500 px-2 py-1.5">All tags added</p>
+                ) : unselectedTags.map(tag => (
+                  <button key={tag.id}
+                    onClick={() => { toggleTag(tag.id); setShowTagPicker(false) }}
+                    className="flex items-center gap-2 w-full text-left text-xs px-2 py-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                  >
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
+                    <span className="text-gray-700 dark:text-gray-300">{tag.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      {/* Color */}
+      <div>
+        <Label>Color</Label>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {COLORS.map(c => (
+            <button key={c}
+              onClick={() => handleFieldChange('color', form.color === c ? null : c)}
+              className="w-7 h-7 rounded-full transition-transform hover:scale-110 active:scale-95 shrink-0"
+              style={{
+                backgroundColor: c,
+                outline: form.color === c ? `3px solid ${c}` : 'none',
+                outlineOffset: 2,
+              }}
+            />
+          ))}
+        </div>
       </div>
     </>
   )
