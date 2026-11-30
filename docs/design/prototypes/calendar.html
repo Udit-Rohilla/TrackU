@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Calendar prototype</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e4e4e7; padding: 20px; -webkit-font-smoothing: antialiased }
+button, input { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.5 system-ui; color: #555; margin: 0 0 12px 2px; max-width: 1400px }
+.bar { margin-bottom: 14px; display: flex; gap: 8px } .bar button { font: 600 12px system-ui; padding: 6px 10px; border-radius: 8px; background: #fff; border: 1px solid #ccc } .bar .on { background: #111; color: #fff }
+.stage { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start }
+.label { font: 600 12px system-ui; color: #777; margin-bottom: 8px }
+.light { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --hover:#f2f2f5; --acc:#9333ea; --accbg:#f3e8ff; --red:#dc2626; --pill:#111; --pillt:#fff }
+.dark { --ink:#f4f4f5; --ink2:#d4d4d8; --mute:#91919b; --line:#27272a; --bg:#09090b; --soft:#111113; --hover:#1f1f23; --acc:#c084fc; --accbg:rgba(168,85,247,.16); --red:#f87171; --pill:#fff; --pillt:#111 }
+.app { background: var(--bg); color: var(--ink); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; position: relative; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35) }
+.desk { width: 1320px; height: 720px } .phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111 }
+.hd { height: 56px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 22px; flex-shrink: 0 }
+.phone .hd { height: auto; padding: 54px 18px 10px; border: 0 }
+.hd h1 { font-size: 17px; font-weight: 620 } .hd .m { color: var(--mute); font-size: 13px } .hd .sp { flex: 1 }
+.btn { height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--ink2); display: inline-flex; align-items: center; gap: 6px } .btn:hover { background: var(--hover) }
+.btn.pri { background: var(--pill); color: var(--pillt); border-color: var(--pill) }
+.nav { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; height: 32px } .nav button { padding: 0 10px; font-size: 13px; color: var(--ink2) } .nav button + button { border-left: 1px solid var(--line) } .nav button:hover { background: var(--hover) }
+.seg { display: inline-flex; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; padding: 2px; height: 32px } .seg button { padding: 0 11px; border-radius: 7px; font-size: 12.5px; color: var(--mute) } .seg .on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12) }
+.chips { display: flex; gap: 6px; padding: 10px 22px; border-bottom: 1px solid var(--line); align-items: center; flex-shrink: 0 } .phone .chips { padding: 0 18px 10px; border: 0; overflow-x: auto }
+.chip { height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--ink2) } .chip.on { background: var(--pill); color: var(--pillt); border-color: var(--pill) } .chip i { width: 7px; height: 7px; border-radius: 2px; background: var(--c) } .chips .sp { flex: 1 }
+.body { flex: 1; display: flex; min-height: 0 }
+/* week */
+.week { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0 }
+.col { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; cursor: pointer } .col:last-child { border: 0 } .col:hover { background: color-mix(in srgb, var(--hover) 50%, transparent) }
+.col.sel { background: var(--soft) }
+.dh { padding: 10px 10px 8px; display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--mute) } .dh b { font-size: 15px; font-weight: 600; color: var(--ink); width: 26px; height: 26px; display: inline-grid; place-items: center; border-radius: 99px }
+.col.today .dh b { background: var(--acc); color: #fff } .col.today .dh { color: var(--acc) }
+.items { padding: 0 6px 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto }
+.it { display: grid; grid-template-columns: 14px 1fr; gap: 6px; align-items: start; padding: 5px 6px; border-radius: 7px; font-size: 12.5px; line-height: 1.3 } .it:hover { background: var(--hover) }
+.it .t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+.it .sub { grid-column: 2; font-size: 11px; color: var(--mute); display: flex; gap: 5px; align-items: center } .it .sub i { width: 6px; height: 6px; border-radius: 2px; background: var(--c) }
+.it.done .t { color: var(--mute) } .it.late .sub .d { color: var(--red) }
+.ring { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--mute); margin-top: 1px } .ring.prog { border-color: #eab308; background: conic-gradient(#eab308 0 50%, transparent 0); background-clip: content-box; padding: 2px } .ring.ok { border: 0; background: var(--acc); position: relative } .ring.ok::after { content: ''; position: absolute; left: 4px; top: 3.5px; width: 4px; height: 2px; border: solid #fff; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg) }
+.rec { color: var(--mute); font-size: 10px }
+/* month */
+.month { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 28px repeat(5, 1fr); min-height: 0 }
+.wd { font-size: 11.5px; color: var(--mute); padding: 6px 10px; border-bottom: 1px solid var(--line) }
+.cell { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px; font-size: 12px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; gap: 2px } .cell:nth-child(7n) { border-right: 0 } .cell:hover { background: var(--hover) } .cell.sel { background: var(--soft) }
+.cell .n { font-size: 12.5px; font-weight: 550; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 99px; margin-bottom: 2px } .cell.today .n { background: var(--acc); color: #fff } .cell.out .n { color: var(--mute); opacity: .55 }
+.mi { display: flex; gap: 5px; align-items: center; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 3px; border-radius: 4px } .mi i { width: 6px; height: 6px; border-radius: 2px; background: var(--c); flex-shrink: 0 } .mi.done { color: var(--mute) } .more { font-size: 11px; color: var(--mute); padding-left: 3px }
+/* day panel */
+.panel { width: 300px; border-left: 1px solid var(--line); display: flex; flex-direction: column; flex-shrink: 0 }
+.ph { padding: 16px 16px 8px } .ph h2 { font-size: 16px; font-weight: 620 } .ph p { font-size: 12.5px; color: var(--mute); margin-top: 2px }
+.list { padding: 0 10px; overflow-y: auto; flex: 1 }
+.row { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: center; padding: 10px 6px; border-bottom: 1px solid var(--line); font-size: 13.5px } .row .meta { grid-column: 2; font-size: 11.5px; color: var(--mute); display: flex; gap: 8px; align-items: center } .row .meta i { width: 7px; height: 7px; border-radius: 2px; background: var(--c); display: inline-block; margin-right: 4px }
+.row.done .tt { color: var(--mute) } .row.late .meta .d { color: var(--red) } .row .ring { width: 15px; height: 15px; margin: 0 }
+.add { display: flex; gap: 8px; align-items: center; padding: 10px 6px; color: var(--mute); font-size: 13.5px } .add input { flex: 1; color: var(--ink) } .add input::placeholder { color: var(--mute) }
+.sh { font-size: 11.5px; font-weight: 600; color: var(--mute); padding: 12px 6px 4px }
+/* phone */
+.strip { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 10px 8px; gap: 2px; touch-action: pan-y }
+.sd { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 7px; border-radius: 12px; font-size: 11px; color: var(--mute) } .sd b { font-size: 16px; font-weight: 600; color: var(--ink); width: 34px; height: 34px; display: grid; place-items: center; border-radius: 99px; transition: background .2s }
+.sd.today b { color: var(--acc) } .sd.sel b { background: var(--pill); color: var(--pillt) } .sd.sel.today b { background: var(--acc); color: #fff }
+.dots { display: flex; gap: 2px; height: 4px } .dots i { width: 4px; height: 4px; border-radius: 99px; background: var(--mute); opacity: .6 } .dots i.r { background: var(--red); opacity: 1 }
+.mhead { display: flex; align-items: center; justify-content: space-between; padding: 0 18px 6px; font-size: 13px; color: var(--mute) } .mhead button { color: var(--acc); font-weight: 550 }
+.grab { width: 36px; height: 4px; border-radius: 4px; background: var(--line); margin: 2px auto 8px }
+.pmonth { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 10px 8px; row-gap: 2px }
+.pmonth .sd b { width: 32px; height: 32px; font-size: 14.5px }
+.agenda { flex: 1; overflow-y: auto; padding: 4px 12px 110px; border-top: 1px solid var(--line) }
+.agenda h3 { font-size: 13px; font-weight: 620; padding: 12px 6px 4px; display: flex; justify-content: space-between } .agenda h3 span { color: var(--mute); font-weight: 500 }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px 26px; font-size: 10.5px; color: var(--mute); text-align: center }
+.tabbar .on { color: var(--acc); font-weight: 600 } .tabbar .plus { width: 46px; height: 46px; border-radius: 15px; background: var(--pill); color: var(--pillt); font-size: 24px; display: grid; place-items: center; margin: -4px auto 0 }
+.tabbar span { display: flex; flex-direction: column; gap: 3px; align-items: center } .tabbar span::before { content: ''; width: 20px; height: 20px; border-radius: 6px; background: currentColor; opacity: .25 } .tabbar .p::before { display: none }
+.slide { animation: sl .28s cubic-bezier(.2,.8,.2,1) } @keyframes sl { from { opacity: .3; transform: translateX(var(--dx, 16px)) } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
+</style>
+</head>
+<body>
+<p class="hint"><b>Calendar, Ledger style.</b> The header has the same shape as Board and Today: title and range, ‹ Today ›, a Week | Month toggle and New task. Tag chips plus <b>Display</b> (status and recurring filters) replace the filter panel. <b>Week</b> shows seven columns of compact rows: status circle, title, tag and time; overdue in red, done greyed, ↻ for recurring. <b>Month</b> shows up to 3 tasks per day, then “+2 more”. Click a day to open the <b>day panel</b> on the right, with a list and “Add a task for …”. <b>Phone</b>: a week strip (swipe ← → for weeks; dots show busy days, red = overdue) above that day's list. Tap “Month” or pull the handle down to open the whole month. Click days, arrows and toggles to try it.</p>
+<div class="bar"><button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></div>
+<div class="stage" id="stage">
+  <div><div class="label">Desktop</div><div class="app desk light" id="desk"></div></div>
+  <div><div class="label">iPhone</div><div class="app phone light" id="phone"></div></div>
+</div>
+<script>
+const TAGS = { Work: '#059669', TrackU: '#7c3aed', Personal: '#2563eb' }
+const TODAY = new Date(2026, 11, 1)
+const d = n => { const x = new Date(TODAY); x.setDate(x.getDate() + n); return x }
+const key = x => x.toDateString()
+let tasks = [
+  ['Send invoice to Acme', -2, 'Work', 'late'], ['Renew car insurance', -1, 'Personal', 'late'], ['Gym', -1, 'Personal', 'done', 1], ['Review PR #42', -1, 'TrackU', 'done'],
+  ['Let users set reminder time', 0, 'Work', 'prog', 0, '11:00'], ['Book flights to Goa', 0, 'Personal', '', 0, '18:00'], ['Gym', 0, 'Personal', '', 1, '07:00'], ['Ship Today screen', 0, 'TrackU', 'done'],
+  ['CleverTap events reduction', 1, 'Work', ''], ['Dentist', 2, 'Personal', '', 0, '16:30'], ['Calendar prototype', 2, 'TrackU', ''], ['Gym', 2, 'Personal', '', 1], ['Quarterly review deck', 3, 'Work', ''],
+  ['Pay rent', 4, 'Personal', ''], ['Notes redesign', 6, 'TrackU', ''], ['Mom’s birthday', 9, 'Personal', ''], ['Team offsite', 12, 'Work', ''], ['Gym', 4, 'Personal', '', 1],
+].map(([t, o, tag, s, rec, time], i) => ({ id: i, t, day: d(o), tag, s, rec, time }))
+let view = 'week', sel = TODAY, anchor = TODAY, pmonth = false, tag = 'All'
+const vis = () => tasks.filter(x => tag === 'All' || x.tag === tag)
+const on = day => vis().filter(x => key(x.day) === key(day))
+const wkStart = x => { const s = new Date(x); s.setDate(s.getDate() - s.getDay()); return s }
+const ring = s => `<span class="ring ${s === 'prog' ? 'prog' : s === 'done' ? 'ok' : ''}"></span>`
+const fmt = (x, o) => x.toLocaleDateString('en-US', o)
+const chips = () => `<button class="chip ${tag === 'All' ? 'on' : ''}" data-tag="All">All</button>${Object.keys(TAGS).map(k => `<button class="chip ${tag === k ? 'on' : ''}" data-tag="${k}"><i style="--c:${TAGS[k]}"></i>${k}</button>`).join('')}`
+const rowHTML = x => `<div class="row ${x.s}">${ring(x.s)}<span class="tt">${x.t}</span><span class="meta"><span><i style="--c:${TAGS[x.tag]}"></i>${x.tag}</span>${x.time ? `<span>${x.time}</span>` : ''}${x.rec ? '<span>↻ Daily</span>' : ''}${x.s === 'late' ? `<span class="d">${fmt(x.day, { month: 'short', day: 'numeric' })}</span>` : ''}</span></div>`
+const dayLabel = x => key(x) === key(TODAY) ? 'Today' : fmt(x, { weekday: 'long' })
+
+function desk() {
+  const ws = wkStart(anchor), title = view === 'week' ? `${fmt(ws, { month: 'short', day: 'numeric' })} – ${fmt(new Date(ws.getTime() + 6 * 864e5), { month: 'short', day: 'numeric' })}` : fmt(anchor, { month: 'long', year: 'numeric' })
+  let grid
+  if (view === 'week') {
+    grid = `<div class="week slide">${[...Array(7)].map((_, i) => { const day = new Date(ws.getTime() + i * 864e5)
+      return `<div class="col ${key(day) === key(TODAY) ? 'today' : ''} ${key(day) === key(sel) ? 'sel' : ''}" data-day="${day.toISOString()}"><div class="dh">${fmt(day, { weekday: 'short' })}<b>${day.getDate()}</b></div><div class="items">
+      ${on(day).map(x => `<div class="it ${x.s}">${ring(x.s)}<span class="t">${x.t}</span><span class="sub"><i style="--c:${TAGS[x.tag]}"></i>${x.time ? x.time : x.tag}${x.rec ? ' <span class="rec">↻</span>' : ''}${x.s === 'late' ? ' <span class="d">overdue</span>' : ''}</span></div>`).join('')}</div></div>` }).join('')}</div>`
+  } else {
+    const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1), start = wkStart(first)
+    grid = `<div class="month slide">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => `<div class="wd">${w}</div>`).join('')}${[...Array(35)].map((_, i) => { const day = new Date(start.getTime() + i * 864e5), list = on(day)
+      return `<div class="cell ${day.getMonth() !== anchor.getMonth() ? 'out' : ''} ${key(day) === key(TODAY) ? 'today' : ''} ${key(day) === key(sel) ? 'sel' : ''}" data-day="${day.toISOString()}"><span class="n">${day.getDate()}</span>${list.slice(0, 3).map(x => `<span class="mi ${x.s}"><i style="--c:${TAGS[x.tag]}"></i>${x.t}</span>`).join('')}${list.length > 3 ? `<span class="more">+${list.length - 3} more</span>` : ''}</div>` }).join('')}</div>`
+  }
+  const list = on(sel)
+  return `<div class="hd"><h1>Calendar</h1><span class="m">${title}</span><span class="sp"></span><span class="nav"><button data-nav="-1">‹</button><button data-today>Today</button><button data-nav="1">›</button></span><span class="seg"><button class="${view === 'week' ? 'on' : ''}" data-view="week">Week</button><button class="${view === 'month' ? 'on' : ''}" data-view="month">Month</button></span><button class="btn">Search ⌘K</button><button class="btn pri">＋ New task</button></div>
+  <div class="chips">${chips()}<span class="sp"></span><button class="chip">Display</button></div>
+  <div class="body">${grid}<div class="panel"><div class="ph"><h2>${dayLabel(sel)}</h2><p>${fmt(sel, { month: 'long', day: 'numeric' })} · ${list.filter(x => x.s !== 'done').length} open</p></div><div class="list">${list.map(rowHTML).join('')}<label class="add">＋ <input placeholder="Add a task for ${key(sel) === key(TODAY) ? 'today' : fmt(sel, { weekday: 'short' })}" /></label></div></div></div>`
+}
+function phone() {
+  const ws = wkStart(anchor)
+  const sd = (day, wd = true) => { const l = on(day); return `<button class="sd ${key(day) === key(TODAY) ? 'today' : ''} ${key(day) === key(sel) ? 'sel' : ''}" data-day="${day.toISOString()}">${wd ? fmt(day, { weekday: 'narrow' }) : ''}<b>${day.getDate()}</b><span class="dots">${l.slice(0, 3).map(x => `<i class="${x.s === 'late' ? 'r' : ''}"></i>`).join('')}</span></button>` }
+  let top
+  if (!pmonth) top = `<div class="strip slide" data-swipe>${[...Array(7)].map((_, i) => sd(new Date(ws.getTime() + i * 864e5))).join('')}</div>`
+  else { const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1), start = wkStart(first); top = `<div class="pmonth slide">${[...Array(35)].map((_, i) => sd(new Date(start.getTime() + i * 864e5), i < 7)).join('')}</div>` }
+  const list = on(sel)
+  return `<div class="hd"><h1 style="font-size:26px;font-weight:650;letter-spacing:-.02em">${fmt(anchor, { month: 'long' })}</h1><span class="sp"></span><button class="btn" data-today>Today</button></div>
+  <div class="mhead"><span>${pmonth ? fmt(anchor, { year: 'numeric' }) : 'Week of ' + fmt(ws, { month: 'short', day: 'numeric' })}</span><button data-pm>${pmonth ? 'Week' : 'Month'}</button></div>
+  ${top}<div class="grab" data-pm></div>
+  <div class="agenda"><h3>${dayLabel(sel)}, ${fmt(sel, { month: 'short', day: 'numeric' })} <span>${list.length} tasks</span></h3>${list.map(rowHTML).join('')}<label class="add">＋ <input placeholder="Add a task for ${key(sel) === key(TODAY) ? 'today' : fmt(sel, { weekday: 'short' })}" /></label></div>
+  <div class="tabbar"><span>Today</span><span>Board</span><span class="p"><b class="plus">+</b></span><span class="on">Calendar</span><span>More</span></div>`
+}
+function render() { document.getElementById('desk').innerHTML = desk(); document.getElementById('phone').innerHTML = phone() }
+function move(n) { const a = new Date(anchor); if (view === 'month' || pmonth) a.setMonth(a.getMonth() + n); else a.setDate(a.getDate() + 7 * n); anchor = a; document.documentElement.style.setProperty('--dx', (n * 16) + 'px'); render() }
+document.addEventListener('click', e => {
+  const t = e.target
+  if (t.closest('[data-theme]')) { const th = t.closest('[data-theme]').dataset.theme; document.querySelectorAll('.app').forEach(a => { a.classList.remove('light', 'dark'); a.classList.add(th) }); document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === th)); return }
+  if (t.closest('[data-day]')) { sel = new Date(t.closest('[data-day]').dataset.day); return render() }
+  if (t.closest('[data-nav]')) return move(+t.closest('[data-nav]').dataset.nav)
+  if (t.closest('[data-today]')) { anchor = sel = TODAY; return render() }
+  if (t.closest('[data-view]')) { view = t.closest('[data-view]').dataset.view; return render() }
+  if (t.closest('[data-pm]')) { pmonth = !pmonth; return render() }
+  if (t.closest('[data-tag]')) { const k = t.closest('[data-tag]').dataset.tag; tag = tag === k ? 'All' : k; return render() }
+})
+let sx = null
+document.getElementById('phone').addEventListener('pointerdown', e => { if (e.target.closest('[data-swipe]')) sx = e.clientX })
+document.addEventListener('pointerup', e => { if (sx != null) { const dx = e.clientX - sx; if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1); sx = null } })
+render()
+</script>
+</body>
+</html>
