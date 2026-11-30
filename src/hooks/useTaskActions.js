@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import { supabase, withSessionRetry } from '../lib/supabase'
 import { useToast } from '../components/ui/toastContext'
+import { legacyOf, statusPatch } from '../lib/statuses'
 
 // Quick actions used by card gestures (swipe, long-press / right-click menu):
 // change status, change priority, delete with Undo. Optimistic update, then the
@@ -14,7 +15,7 @@ export const STATUS_OPTIONS = [
   { id: 'in_progress', label: 'In Progress' },
   { id: 'done',        label: 'Done' },
 ]
-export const PRIORITY_OPTIONS = ['urgent', 'high', 'medium', 'low']
+export const PRIORITY_OPTIONS = ['urgent', 'high', 'medium', 'low', 'none']
 
 const TaskActionsContext = createContext(null)
 export const TaskActionsProvider = TaskActionsContext.Provider
@@ -43,14 +44,17 @@ export function useTaskActions({ setTasks, onOpen, onRemoved }) {
       started_at: task.timer_started_at, ended_at: now.toISOString(), duration_seconds: secs,
     }))
 
-    async function setStatus(task, status) {
+    // `target`: a legacy key ('done', …) or a status row (v2 custom statuses).
+    async function setStatus(task, target) {
+      const st = typeof target === 'object' ? target : null
+      const status = st ? legacyOf(st) : target
       const from = task.status === 'on_hold' ? 'in_progress' : task.status
-      if (from === status) return
+      if (st ? (task.status_id === st.id && task.status === status) : from === status) return
       const now = new Date()
-      const db = { status }
-      const local = { status, completed_at: status === 'done' ? now.toISOString() : null }
+      const db = st ? statusPatch(st) : { status }
+      const local = { ...db, completed_at: status === 'done' ? (task.completed_at || now.toISOString()) : null }
       const stopped = status !== 'in_progress' ? stopTimer(task, now) : null
-      if (status === 'in_progress') {
+      if (status === 'in_progress' && !task.timer_started_at) {
         db.timer_started_at = local.timer_started_at = now.toISOString()
         local.isTimerActive = true
         local.timeLoggedMs = (task.time_spent_seconds || 0) * 1000

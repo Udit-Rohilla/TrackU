@@ -8,7 +8,7 @@ export default function ResetPasswordPage({ onDone }) {
         <h1 className="text-xl font-medium text-gray-900 dark:text-white mb-1">Set a new password</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Choose a password for signing in with your email.</p>
         <PasswordForm submitLabel="Save and continue" onDone={() => setTimeout(onDone, 900)} />
-        <button onClick={onDone} className="mt-3 w-full text-xs text-gray-400 hover:underline">Skip for now</button>
+        <button onClick={onDone} className="mt-3 w-full text-xs text-gray-500 hover:underline">Skip for now</button>
       </div>
     </div>
   )

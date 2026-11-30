@@ -67,11 +67,11 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
       </button>
 
       {/* Schedule label */}
-      <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">{scheduleLabel}</p>
+      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{scheduleLabel}</p>
 
       {/* Last done · Next due */}
       <div className="flex items-center justify-between text-xs mb-3">
-        <span className="text-gray-400 dark:text-gray-500">
+        <span className="text-gray-500 dark:text-gray-400">
           {task.last_completed_at
             ? `Last done ${format(new Date(task.last_completed_at), 'MMM d, h:mm a')}`
             : 'Never done'}
@@ -81,7 +81,7 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
             'font-medium',
             status === 'overdue'   ? 'text-red-500 dark:text-red-400' :
             status === 'due_today' ? 'text-amber-500 dark:text-amber-400' :
-            'text-gray-400 dark:text-gray-500',
+            'text-gray-500 dark:text-gray-400',
           )}>
             {status === 'overdue'
               ? `Was due ${format(nextDue, 'MMM d')}`
@@ -92,7 +92,7 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
 
       {/* Last completion note */}
       {task.last_completion_note && (
-        <p className="text-xs text-gray-400 dark:text-gray-500 italic mb-3 border-l-2 border-gray-200 dark:border-gray-700 pl-2">
+        <p className="text-xs text-gray-500 dark:text-gray-400 italic mb-3 border-l-2 border-gray-200 dark:border-gray-700 pl-2">
           "{task.last_completion_note}"
         </p>
       )}
@@ -149,7 +149,7 @@ export default function RecurringCard({ task, onMarkDone, onCardClick }) {
               'w-full text-sm min-h-[44px] rounded-lg font-medium transition-[transform,background-color] duration-150',
               canMarkDone
                 ? 'bg-accent-600 hover:bg-accent-700 text-white active:scale-95'
-                : 'bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500 cursor-default',
+                : 'bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-default',
             )}
           >
             {isDoneToday ? 'Already done ✓' : 'Mark done'}

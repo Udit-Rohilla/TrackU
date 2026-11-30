@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
-import { Sun, Monitor, Moon, LogOut, Bell, Tag, Palette, LayoutGrid, User, AlertTriangle, Pencil, Trash2 } from 'lucide-react'
+import { Sun, Monitor, Moon, LogOut, Bell, Tag, Palette, LayoutGrid, User, AlertTriangle, Pencil, Trash2, Columns3 } from 'lucide-react'
 import { supabase, withSessionRetry } from '../lib/supabase'
 import { useToast } from '../components/ui/toastContext'
 import { sendNtfyNotification } from '../lib/notifications'
 import { applyTheme } from '../lib/appearance'
 import PasswordForm from '../components/settings/PasswordForm'
+import StatusSettings from '../components/settings/StatusSettings'
 import { useDialog } from '../components/ui/dialogContext'
 
 const COLORS = ['#7C3AED','#2563EB','#0891B2','#059669','#D97706','#DC2626','#DB2777','#9CA3AF']
@@ -42,7 +43,7 @@ function ThemeOption({ id, label, icon: Icon, active, onClick }) {
       <Icon
         size={20}
         strokeWidth={1.8}
-        className={active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400 dark:text-gray-500'}
+        className={active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400'}
       />
       <span className={clsx(
         'text-xs font-medium',
@@ -77,6 +78,12 @@ function clearAppStorage() {
 
 export default function SettingsPage({ session }) {
   const dialog = useDialog()
+  // Open tasks per status, so deleting a status can offer to move them.
+  const [statusCounts, setStatusCounts] = useState({})
+  useEffect(() => {
+    supabase.from('tasks').select('status_id').eq('user_id', session.user.id).neq('archived', true)
+      .then(({ data, error }) => { if (!error) setStatusCounts((data || []).reduce((m, t) => ({ ...m, [t.status_id]: (m[t.status_id] || 0) + 1 }), {})) })
+  }, [session.user.id])
   const toast = useToast()
   const [loading, setLoading]             = useState(true)
   const [theme, setThemeState]            = useState(localStorage.getItem('theme') || 'system')
@@ -193,7 +200,7 @@ export default function SettingsPage({ session }) {
   }
 
   if (loading) return (
-    <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading…</div>
+    <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
   )
 
   const allFilterOpts = [{ id: 'all', name: 'All Tasks', color: '#9CA3AF' }, ...tags]
@@ -204,7 +211,7 @@ export default function SettingsPage({ session }) {
       {/* Page header */}
       <div className="px-5 md:px-8 pt-5 md:pt-6 pb-4 shrink-0">
         <h1 className="text-display text-gray-900 dark:text-white">Settings</h1>
-        <p className="hidden md:block text-xs text-gray-400 dark:text-gray-500 mt-0.5">Manage your workspace preferences and account</p>
+        <p className="hidden md:block text-xs text-gray-500 dark:text-gray-400 mt-0.5">Manage your workspace preferences and account</p>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-8">
@@ -217,7 +224,7 @@ export default function SettingsPage({ session }) {
             <Card>
               <CardHeader icon={Palette} title="Appearance" />
               <div className="px-5 pt-3 pb-5">
-                <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">Interface theme</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Interface theme</p>
                 <div className="flex gap-2.5">
                   <ThemeOption id="light"  label="Light"  icon={Sun}     active={theme === 'light'}  onClick={() => handleThemeChange('light')}  />
                   <ThemeOption id="dark"   label="Dark"   icon={Moon}    active={theme === 'dark'}   onClick={() => handleThemeChange('dark')}   />
@@ -230,7 +237,7 @@ export default function SettingsPage({ session }) {
             <Card>
               <CardHeader icon={LayoutGrid} title="Default Tag View" />
               <div className="px-5 pt-3 pb-5">
-                <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">Board opens to this tag filter on every visit</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Board opens to this tag filter on every visit</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {allFilterOpts.map(opt => (
                     <button
@@ -246,7 +253,7 @@ export default function SettingsPage({ session }) {
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: opt.color }} />
                       <span className="truncate">{opt.name}</span>
                       {defaultFilter === opt.id && (
-                        <span className="ml-auto w-3.5 h-3.5 rounded-full bg-accent-600 flex items-center justify-center text-white text-[9px] shrink-0">✓</span>
+                        <span className="ml-auto w-3.5 h-3.5 rounded-full bg-accent-600 flex items-center justify-center text-white text-[11px] shrink-0">✓</span>
                       )}
                     </button>
                   ))}
@@ -297,13 +304,13 @@ export default function SettingsPage({ session }) {
                           <div className="flex gap-1 opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 transition-opacity">
                             <button
                               onClick={() => startEdit(tag)}
-                              className="p-2 md:p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all"
+                              className="p-2 md:p-1.5 rounded-lg text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all"
                             >
                               <Pencil size={13} strokeWidth={2} />
                             </button>
                             <button
                               onClick={() => { setDeletingTagId(tag.id); setEditingTagId(null) }}
-                              className="p-2 md:p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
+                              className="p-2 md:p-1.5 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
                             >
                               <Trash2 size={13} strokeWidth={2} />
                             </button>
@@ -314,7 +321,7 @@ export default function SettingsPage({ session }) {
                   ))}
 
                   {tags.length === 0 && !newTag && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500 px-3 py-2">No labels yet.</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 px-3 py-2">No labels yet.</p>
                   )}
 
                   {newTag ? (
@@ -364,7 +371,7 @@ export default function SettingsPage({ session }) {
 
                 <div>
                   <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Push Notifications</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 mb-3">Deadline and recurring reminders on your phone, even when TrackU is closed</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-3">Deadline and recurring reminders on your phone, even when TrackU is closed</p>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={saveNtfy}
@@ -384,12 +391,20 @@ export default function SettingsPage({ session }) {
                   </div>
                 </div>
 
-                <p className="text-xs text-gray-400 dark:text-gray-500 pt-1 border-t border-gray-100 dark:border-gray-800">
+                <p className="text-xs text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-gray-800">
                   Install the <a href="https://ntfy.sh" target="_blank" rel="noopener noreferrer" className="text-accent-500 hover:underline">ntfy app</a> and subscribe to your topic. Treat it like a password. Reminders follow this device's time zone.
                 </p>
               </div>
             </Card>
           </div>
+
+          {/* Statuses: the Board's columns */}
+          <Card>
+            <CardHeader icon={Columns3} title="Statuses" />
+            <div className="px-5 pt-3 pb-5">
+              <StatusSettings uid={session.user.id} taskCount={id => statusCounts[id] || 0} />
+            </div>
+          </Card>
 
           {/* ── Row 3: Account + Danger Zone ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -402,14 +417,14 @@ export default function SettingsPage({ session }) {
                     {session.user.email?.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500">Email Address</p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">Email Address</p>
                     <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{session.user.email}</p>
                   </div>
                 </div>
                 {/* Password: Google-only accounts can add one, so email + password signs in too. */}
                 <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
                   <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Password</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 mb-3">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-3">
                     Change the password for signing in with your email. Google sign-in keeps working too.
                   </p>
                   <PasswordForm email={session.user.email} requireCurrent submitLabel="Save new password" />

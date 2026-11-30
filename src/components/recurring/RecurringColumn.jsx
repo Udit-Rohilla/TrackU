@@ -36,13 +36,13 @@ export default function RecurringColumn({ type, label, tasks, onMarkDone, onCard
       <div className="flex items-center gap-2 mb-3 px-1">
         <span className={clsx('w-2 h-2 rounded-full shrink-0', meta.dot)} />
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
-        <span className="text-xs text-gray-400 dark:text-gray-600 font-medium tabular-nums">{tasks.length}</span>
+        <span className="text-xs text-gray-500 dark:text-gray-500 font-medium tabular-nums">{tasks.length}</span>
       </div>
 
       <div className="space-y-3">
         {tasks.length === 0 && !isAdding && (
           <div className="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 p-8 flex items-center justify-center">
-            <p className="text-xs text-gray-300 dark:text-gray-600">No {label.toLowerCase()} tasks</p>
+            <p className="text-xs text-gray-300 dark:text-gray-500">No {label.toLowerCase()} tasks</p>
           </div>
         )}
 
@@ -74,7 +74,7 @@ export default function RecurringColumn({ type, label, tasks, onMarkDone, onCard
                   placeholder="Task title…"
                   className="w-full text-sm bg-transparent text-gray-900 dark:text-white outline-none placeholder-gray-300 dark:placeholder-gray-600"
                 />
-                <p className="text-xs text-gray-300 dark:text-gray-600 mt-1.5">↵ Add · Esc Cancel</p>
+                <p className="text-xs text-gray-300 dark:text-gray-500 mt-1.5">↵ Add · Esc Cancel</p>
               </div>
             </div>
           </div>

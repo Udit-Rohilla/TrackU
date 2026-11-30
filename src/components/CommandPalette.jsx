@@ -15,8 +15,8 @@ const PAGES = [
   { id: 'nav-today',     label: 'Today',     to: '/today',     icon: Sun          },
   { id: 'nav-calendar',  label: 'Calendar',  to: '/calendar',  icon: CalendarDays },
   { id: 'nav-notes',     label: 'Notes',     to: '/notes',     icon: NotebookPen  },
-  { id: 'nav-recurring', label: 'Recurring', to: '/recurring', icon: Repeat2      },
-  { id: 'nav-dashboard', label: 'Dashboard', to: '/dashboard', icon: BarChart2    },
+  { id: 'nav-recurring', label: 'Routines',  to: '/recurring', icon: Repeat2      },
+  { id: 'nav-dashboard', label: 'Stats',     to: '/dashboard', icon: BarChart2    },
   { id: 'nav-settings',  label: 'Settings',  to: '/settings',  icon: Settings     },
 ]
 
@@ -118,7 +118,7 @@ export default function CommandPalette({ session, onClose }) {
                    bg-white/80 dark:bg-gray-900/80 backdrop-blur-2xl backdrop-saturate-150 shadow-2xl"
       >
         <div className="flex items-center gap-2.5 px-4 border-b border-gray-900/5 dark:border-white/10">
-          <Search size={16} className="text-gray-400 shrink-0" />
+          <Search size={16} className="text-gray-500 shrink-0" />
           <input
             ref={inputRef}
             value={query}
@@ -127,12 +127,12 @@ export default function CommandPalette({ session, onClose }) {
             placeholder="Search tasks, jump to a page, or run a command…"
             className="flex-1 bg-transparent py-3.5 text-body text-gray-900 dark:text-white placeholder-gray-400 outline-none"
           />
-          <kbd className="font-mono text-label text-gray-400 border border-gray-200 dark:border-white/10 rounded px-1.5 py-0.5">esc</kbd>
+          <kbd className="font-mono text-label text-gray-500 border border-gray-200 dark:border-white/10 rounded px-1.5 py-0.5">esc</kbd>
         </div>
 
         <div ref={listRef} className="max-h-[50vh] overflow-y-auto p-1.5">
           {items.length === 0 && (
-            <p className="px-3 py-6 text-center text-meta text-gray-400">No matches</p>
+            <p className="px-3 py-6 text-center text-meta text-gray-500">No matches</p>
           )}
           {items.map((item, idx) => {
             const showHeader = item.group !== lastGroup
@@ -152,10 +152,10 @@ export default function CommandPalette({ session, onClose }) {
                       : 'text-gray-600 dark:text-gray-300',
                   )}
                 >
-                  <Icon size={15} className={idx === active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400'} />
+                  <Icon size={15} className={idx === active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500'} />
                   <span className="flex-1 truncate">{item.label}</span>
-                  {item.hint && <span className="text-meta text-gray-400 shrink-0">{item.hint}</span>}
-                  {idx === active && <CornerDownLeft size={13} className="text-gray-400 shrink-0" />}
+                  {item.hint && <span className="text-meta text-gray-500 shrink-0">{item.hint}</span>}
+                  {idx === active && <CornerDownLeft size={13} className="text-gray-500 shrink-0" />}
                 </button>
               </div>
             )

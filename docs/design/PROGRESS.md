@@ -1,0 +1,36 @@
+# Progress
+
+## 29 Nov 2026 — setup + baseline audit
+- Installed (project-scoped, in repo `.claude/` + `.mcp.json`): Impeccable 4.12.0 (engine 0.1.32, hooks not installed), Emil Kowalski skills from emilkowalski/skills via skills@1.9.1 (animate, animation-performance, apple-design, choreograph, emil-design-eng, find-animation-opportunities, gestures, improve-animations, mobile-native, prototype, review-animations), Playwright MCP 0.0.86. Playwright MCP loads on the next Claude Code session start.
+- Baseline screenshots + AUDIT.md written. No app code changed.
+- Next: Udit's decisions D1–D5 (DECISIONS.md) → Phase 0 or concepts.
+- Blocker to watch: `~/.npm` cache has permission errors (EACCES); `npx` from Claude may fail until fixed with `sudo chown -R $(id -u) ~/.npm`.
+
+## 29 Nov 2026 — Phase 0 + concepts (branch `design/overhaul`, worktree `../TrackU-design`, uncommitted)
+- Phase 0: greys raised for contrast (text-gray-400 → 500 light; dark pairs 500 → 400, 600 → 500; 28 files), min text size 11 px (no 9/10 px), every page except Board lazy-loaded + idle prefetch (main chunk 208 → 154 KB gz), page fade starts at 0.6 opacity (content can't be hidden by a throttled animation), ESLint ignores `.claude/` (installed skill scripts).
+- Verified: build; lint 14 errors (pre-existing); all 7 routes render via stubbed harness, no console errors; page wrapper opacity 1 with the pane hidden.
+- Not verified: dark mode visually, real device, real data.
+- Concepts: `prototypes/board-concepts.html` (?c=A|B|C, ?v=desk|phone, ?fonts); screenshots in `screenshots/concepts/`.
+- Next: D6 direction → hi-fi Board prototype (desktop + phone + completion interaction) → DESIGN.md / MOTION.md.
+- Direction A · Ledger approved (no strikethrough on done). Hi-fi prototype: `prototypes/board-hifi.html` (desktop + phone, light/dark, Reduce Motion). Interactions: check draws + ring pop → row holds 380 ms → folds away → Done count bumps → Undo toast; desktop detail panel (spring slide), drag between columns, C = inline quick add, Esc; phone: segmented tabs with sliding underline tied to the swipe pager, detail/quick-add sheet with drag-to-dismiss (30% or flick), centre + in a 5-slot tab bar. Verified in browser: complete → Done 2→3 + toast, panel opens, phone sheet opens, Done column has no strikethrough, no console errors. Awaiting approval (D8).
+
+## 29–30 Nov 2026 — Tasks v2 (built, uncommitted, branch design/overhaul)
+- SQL `migrations/2026-11-30-tasks-v2.sql` (Udit runs it): task_statuses (+ legacy key for the 4 built-ins), tasks.status_id with two-way sync trigger, defaults per user (ensure_task_statuses), task_comments, DB-written task_activity (status/priority/title/deadline/archive/created). Tested on local Postgres 14: re-run, backfill, custom status → legacy text, legacy text → status, activity rows, activity not writable by users, RLS isolation, auto-defaults for new users.
+- App: `lib/statuses.js` (statusIdOf / statusPatch / legacyOf, fallback to 4 built-ins before the SQL), `hooks/useStatuses.js`; Board columns = statuses, empty hidden; card status icon + priority bars with filterable pickers (type, arrows, number keys); StatusManager (rename, type, colour, reorder, delete-with-move; built-ins renameable not deletable); TaskModal custom status + 5 priorities + rich-text description (lazy Tiptap, HTML in notes) + TaskActivity (activity, time sessions, comments add/delete); phone column switcher scrolls when > 3 statuses.
+- Verified (stubbed harness): columns render from statuses, empty hidden; status picker moves card + starts timer; priority key 1 → Urgent; modal shows custom status, description editor, activity + comments; Statuses manager desktop + phone; no console errors; no horizontal overflow at 390 px. Build OK; lint 14 (pre-existing).
+- Open: main bundle 212 KB gz (Phase 0 measured 154 KB) — cause not yet identified (Tiptap is not in it). Independent review running.
+- Review fixes applied (see reviews/2026-11-30-tasks-v2-engineering.md); SQL re-tested incl. timers/completed_at/advisory lock; build OK, lint 14; Board re-checked (no errors). Open: canceled counted as done on Dashboard (decision), main bundle 212 KB gz cause.
+
+## 30 Nov 2026 — Board slice 1 (built, uncommitted)
+- Trim migration run by Udit: account has Not started / In progress / On hold / Done (verified via API).
+- Statuses moved to Settings; Board columns fixed 340 px with sideways scroll.
+- Phone: 5-slot tab bar (Today · Board · + · Calendar · More), More sheet, quick add (task/note). Cards: Ledger surface, red edge only when overdue, tag = square + text. Completion moment (check pop + glow 420 ms → settle, Undo, count bump). Shared PageHeader on Board/Today/Routines; page search → ⌘K. Nav renamed Routines / Stats everywhere.
+- Task window on phone was already a draggable sheet (useSheet) — unchanged.
+- Verified on real data (read-only): desktop + phone Board, More sheet, quick add sheet (focus, aria-modal, inert, Escape), no count bump on load, no console errors (except preview-only font 403). Build OK, lint 14. Completion animation not triggered on real data (would change it).
+- Review: reviews/2026-11-30-slice1.md (all findings fixed except accepted #10).
+- Header search: visible bordered button. ≤ 3 visible statuses → columns stretch to full width.
+- Task window redesign (approved prototype prototypes/task-window.html): 1040 px window; writing column (title, description, subtasks, activity + comments) + properties column (status, priority, due/reminder, tags, colour, repeat, created). Delete + Copy link in a ··· menu. Phone: full sheet above the tab bar, chips (status, priority, due, More details), collapsible details, subtask rename/delete as quiet icons. Existing blocks were moved, not rewritten (logic unchanged).
+- Verified read-only on real data: desktop + phone render, no console errors, no horizontal overflow. Not run: an independent review of this batch; Delete/Copy link not exercised on real data (Testing-tag rule).
+- Task window review: all findings fixed/checked (reviews/2026-11-30-task-window.md).
+- Reverted ≤3-column stretch (always 340 px); comment box auto-grows; Recurring toggle knob fixed (off = left).
+- Tags row: one-tap pill chips with colour dot + open-task count, active = filled dark, tap again = All, edge fade for scroll. Verified desktop + phone (read-only).

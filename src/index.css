@@ -65,7 +65,7 @@ body {
 
   /* Small uppercase label above values / section headings */
   .eyebrow {
-    @apply font-mono text-label uppercase text-gray-400 dark:text-gray-500;
+    @apply font-mono text-label uppercase text-gray-500 dark:text-gray-400;
   }
 
   /* Panel surface for the sidebar and main area */
@@ -156,3 +156,14 @@ body {
 .note-prose ul[data-type="taskList"] input[type="checkbox"] { width: 1.05em; height: 1.05em; accent-color: theme('colors.accent.600'); cursor: pointer; }
 .note-prose ul[data-type="taskList"] li[data-checked="true"] > div { color: rgb(156 163 175); text-decoration: line-through; }
 .note-prose p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: rgb(156 163 175); float: left; height: 0; pointer-events: none; }
+.note-prose-sm { font-size: 14px; line-height: 1.55; }
+.note-prose-sm h2 { font-size: 1.2em; } .note-prose-sm h3 { font-size: 1.05em; }
+
+/* Completion moment: the status icon pops in with a ring pulse. */
+.check-pop { animation: check-pop .42s cubic-bezier(.32,1.4,.5,1); position: relative }
+.check-pop::after { content: ''; position: absolute; inset: -5px; border-radius: 9999px; border: 2px solid theme('colors.accent.500'); animation: check-ring .5s ease-out forwards }
+@keyframes check-pop { 0% { transform: scale(.6) } 60% { transform: scale(1.18) } 100% { transform: scale(1) } }
+@keyframes check-ring { from { opacity: .7; transform: scale(.5) } to { opacity: 0; transform: scale(1.5) } }
+.count-bump { animation: count-bump .45s cubic-bezier(.32,1.4,.5,1) }
+@keyframes count-bump { 40% { transform: scale(1.35); color: theme('colors.accent.600') } }
+@media (prefers-reduced-motion: reduce) { .check-pop, .check-pop::after, .count-bump { animation: none } }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format, subDays, isToday, startOfDay, endOfDay, formatDistanceToNowStrict } from 'date-fns'
 import clsx from 'clsx'
@@ -9,6 +9,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { useToday } from '../hooks/useToday'
 import { useOnResume } from '../hooks/useOnResume'
+import { useStatuses } from '../hooks/useStatuses'
 
 function formatDuration(seconds) {
   if (!seconds || seconds < 60) return `${seconds || 0}s`
@@ -23,12 +24,12 @@ function StatCard({ label, value, sub, subTone = 'muted', icon: Icon }) {
     <div className="card p-4 flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
         <span className="eyebrow">{label}</span>
-        {Icon && <Icon size={13} className="text-gray-300 dark:text-gray-600" />}
+        {Icon && <Icon size={13} className="text-gray-300 dark:text-gray-500" />}
       </div>
       <span className="text-display tabular-nums text-gray-900 dark:text-white">{value}</span>
       {sub && (
         <span className={clsx('text-meta', {
-          muted: 'text-gray-400 dark:text-gray-500',
+          muted: 'text-gray-500 dark:text-gray-400',
           good:  'text-green-600 dark:text-green-400',
           bad:   'text-red-500 dark:text-red-400',
         }[subTone])}>{sub}</span>
@@ -46,9 +47,9 @@ function Collapsible({ title, summary, children }) {
         className="w-full flex items-center gap-2.5 px-4 py-3 text-left"
         aria-expanded={open}
       >
-        <ChevronRight size={14} className={clsx('text-gray-400 transition-transform duration-200', open && 'rotate-90')} />
+        <ChevronRight size={14} className={clsx('text-gray-500 transition-transform duration-200', open && 'rotate-90')} />
         <span className="text-body font-semibold text-gray-900 dark:text-white">{title}</span>
-        <span className="text-meta text-gray-400 dark:text-gray-500 truncate">{summary}</span>
+        <span className="text-meta text-gray-500 dark:text-gray-400 truncate">{summary}</span>
       </button>
       {open && <div className="px-4 pb-4 animate-fade-up">{children}</div>}
     </div>
@@ -56,6 +57,11 @@ function Collapsible({ title, summary, children }) {
 }
 
 export default function DashboardPage({ session }) {
+  // Canceled statuses share the legacy 'done' text (so reminders stop) but must not
+  // count as completed here. `*` instead of naming status_id: works before the v2 SQL too.
+  const { statuses } = useStatuses(session.user.id)
+  const canceledRef = useRef(new Set())
+  useLayoutEffect(() => { canceledRef.current = new Set(statuses.filter(st => st.type === 'canceled').map(st => st.id)) })
   const [loading, setLoading]       = useState(true)
   const [stats, setStats]           = useState(null)
   const [weeklyData, setWeeklyData] = useState([])
@@ -110,7 +116,7 @@ export default function DashboardPage({ session }) {
       // last edited — editing or reordering a done task must not count it again.
       supabase
         .from('tasks')
-        .select('id, completed_at')
+        .select('*')
         .eq('user_id', session.user.id)
         .eq('status', 'done')
         .neq('archived', true)
@@ -164,7 +170,7 @@ export default function DashboardPage({ session }) {
     const weekly = days.map(day => ({
       label: isToday(day) ? 'Today' : format(day, 'EEE'),
       isToday: isToday(day),
-      count: (doneWeekTasks || []).filter(t => {
+      count: (doneWeekTasks || []).filter(t => !canceledRef.current.has(t.status_id)).filter(t => {
         const td = new Date(t.completed_at)
         td.setHours(0, 0, 0, 0)
         return td.getTime() === day.getTime()
@@ -181,7 +187,7 @@ export default function DashboardPage({ session }) {
     setStats({
       dueToday:      due.length,
       openTasks:     (allActiveTasks || []).length,
-      doneToday:     (doneWeekTasks || []).filter(t => new Date(t.completed_at).getTime() >= dayStartMs).length,
+      doneToday:     (doneWeekTasks || []).filter(t => !canceledRef.current.has(t.status_id)).filter(t => new Date(t.completed_at).getTime() >= dayStartMs).length,
       inProgress:    inProgressTasks.length,
       overdue:       overdueTasks.length,
       timeToday:     timeLoggedToday + runningTime,
@@ -192,7 +198,7 @@ export default function DashboardPage({ session }) {
   }
 
   if (loading) return (
-    <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading…</div>
+    <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
   )
 
   const maxWeeklyCount = Math.max(...weeklyData.map(d => d.count), 1)
@@ -271,7 +277,7 @@ export default function DashboardPage({ session }) {
             <div className="flex items-end gap-2">
               {weeklyData.map((day, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
-                  <span className="text-meta tabular-nums text-gray-400 dark:text-gray-500 h-4">
+                  <span className="text-meta tabular-nums text-gray-500 dark:text-gray-400 h-4">
                     {day.count > 0 ? day.count : ''}
                   </span>
                   <div className="w-full flex items-end" style={{ height: '64px' }}>
@@ -285,7 +291,7 @@ export default function DashboardPage({ session }) {
                   </div>
                   <span className={clsx(
                     'font-mono text-label uppercase',
-                    day.isToday ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400 dark:text-gray-500',
+                    day.isToday ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400',
                   )}>
                     {day.label}
                   </span>
@@ -301,7 +307,7 @@ export default function DashboardPage({ session }) {
               <span className="text-label font-mono px-1.5 py-px rounded bg-gray-900/5 dark:bg-white/10 text-gray-500 dark:text-gray-400">{actionItems.length}</span>
             </div>
             {actionItems.length === 0 ? (
-              <p className="text-meta text-gray-400 dark:text-gray-500 py-2">Nothing overdue or due today.</p>
+              <p className="text-meta text-gray-500 dark:text-gray-400 py-2">Nothing overdue or due today.</p>
             ) : (
               <ul className="-mx-1.5">
                 {actionItems.slice(0, 6).map(t => {
@@ -314,7 +320,7 @@ export default function DashboardPage({ session }) {
                       >
                         <span className={clsx('w-3.5 h-3.5 rounded-full border-[1.5px] shrink-0', late ? 'border-red-400' : 'border-gray-300 dark:border-gray-600')} />
                         <span className="flex-1 truncate text-body text-gray-800 dark:text-gray-200">{t.title}</span>
-                        <span className={clsx('font-mono text-meta shrink-0', late ? 'text-red-500 dark:text-red-400' : 'text-gray-400 dark:text-gray-500')}>
+                        <span className={clsx('font-mono text-meta shrink-0', late ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-gray-400')}>
                           {late
                             ? `${formatDistanceToNowStrict(new Date(t.deadline))} late`
                             : format(new Date(t.deadline), 'HH:mm')}
@@ -342,7 +348,7 @@ export default function DashboardPage({ session }) {
                 onClick={() => navigate(to)}
                 className="flex flex-col sm:flex-row items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-meta font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-900/[0.05] dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
-                <Icon size={14} className="text-gray-400" />
+                <Icon size={14} className="text-gray-500" />
                 <span className="truncate">{label}</span>
               </button>
             ))}
@@ -354,7 +360,7 @@ export default function DashboardPage({ session }) {
             summary={`${stats.inProgress} in progress · ${stats.openTasks} open`}
           >
             {inProgressList.length === 0 ? (
-              <p className="text-meta text-gray-400">Nothing in progress.</p>
+              <p className="text-meta text-gray-500">Nothing in progress.</p>
             ) : (
               <ul className="space-y-1">
                 {inProgressList.map(t => (
@@ -362,7 +368,7 @@ export default function DashboardPage({ session }) {
                     <button onClick={() => navigate('/?task=' + t.id)} className="w-full flex items-center gap-2 text-left text-body text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                       <span className="truncate">{t.title}</span>
-                      {t.timer_started_at && <span className="ml-auto font-mono text-meta text-gray-400">timer on</span>}
+                      {t.timer_started_at && <span className="ml-auto font-mono text-meta text-gray-500">timer on</span>}
                     </button>
                   </li>
                 ))}
@@ -375,14 +381,14 @@ export default function DashboardPage({ session }) {
             summary={topStreaks.length ? `${topStreaks.length} active · best ${topStreaks[0].streak_count}` : 'none yet'}
           >
             {topStreaks.length === 0 ? (
-              <p className="text-meta text-gray-400">Complete a recurring task on schedule to start a streak.</p>
+              <p className="text-meta text-gray-500">Complete a recurring task on schedule to start a streak.</p>
             ) : (
               <ul className="space-y-1.5">
                 {topStreaks.map(task => (
                   <li key={task.id} className="flex items-center gap-2.5">
                     <span className="text-sm">🔥</span>
                     <span className="flex-1 truncate text-body text-gray-800 dark:text-gray-200">{task.title}</span>
-                    <span className="font-mono text-meta text-gray-400">
+                    <span className="font-mono text-meta text-gray-500">
                       {task.streak_count} · {RECURRENCE_LABELS[task.recurrence_type] || task.recurrence_type}
                     </span>
                   </li>

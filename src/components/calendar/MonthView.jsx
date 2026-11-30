@@ -52,7 +52,7 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
           {/* Day headers */}
           <div className="grid grid-cols-7 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 shrink-0">
             {DAY_LABELS.map(d => (
-              <div key={d} className="py-3 text-center text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+              <div key={d} className="py-3 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 {d}
               </div>
             ))}
@@ -95,21 +95,21 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
                         ? 'text-violet-600 dark:text-violet-400'
                         : cell.isCurrentMonth
                           ? 'text-gray-800 dark:text-gray-200'
-                          : 'text-gray-300 dark:text-gray-600',
+                          : 'text-gray-300 dark:text-gray-500',
                     )}>
                       {cell.date.getDate()}
                     </span>
                     {isToday && (
                       <>
-                        <span className="text-[10px] font-semibold text-violet-500 dark:text-violet-400">Today</span>
+                        <span className="text-[11px] font-semibold text-violet-500 dark:text-violet-400">Today</span>
                         <span className="w-1.5 h-1.5 rounded-full bg-blue-500 ml-auto shrink-0" />
                       </>
                     )}
                     {!isToday && remaining > 0 && (
-                      <span className="ml-auto text-[9px] text-gray-400 dark:text-gray-600 font-medium">+{remaining}</span>
+                      <span className="ml-auto text-[11px] text-gray-500 dark:text-gray-500 font-medium">+{remaining}</span>
                     )}
                     {isToday && remaining > 0 && (
-                      <span className="text-[9px] text-gray-400 dark:text-gray-600 font-medium">+{remaining}</span>
+                      <span className="text-[11px] text-gray-500 dark:text-gray-500 font-medium">+{remaining}</span>
                     )}
                   </div>
 
@@ -120,7 +120,7 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
                         <div
                           key={task.id}
                           className={clsx(
-                            'text-[10px] font-medium truncate rounded-md px-1.5 py-0.5 leading-[1.5]',
+                            'text-[11px] font-medium truncate rounded-md px-1.5 py-0.5 leading-[1.5]',
                             TYPE_PILL[type],
                           )}
                         >
@@ -154,7 +154,7 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
           {/* Day headers */}
           <div className="grid grid-cols-7 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 shrink-0">
             {DAY_LABELS.map(d => (
-              <div key={d} className="py-2.5 text-center text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+              <div key={d} className="py-2.5 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 {d}
               </div>
             ))}
@@ -197,21 +197,21 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
                         ? 'text-violet-600 dark:text-violet-400'
                         : cell.isCurrentMonth
                           ? 'text-gray-800 dark:text-gray-200'
-                          : 'text-gray-300 dark:text-gray-600',
+                          : 'text-gray-300 dark:text-gray-500',
                     )}>
                       {cell.date.getDate()}
                     </span>
                     {isToday && (
                       <>
-                        <span className="text-[9px] font-semibold text-violet-500 dark:text-violet-400">Today</span>
+                        <span className="text-[11px] font-semibold text-violet-500 dark:text-violet-400">Today</span>
                         <span className="w-1.5 h-1.5 rounded-full bg-blue-500 ml-auto shrink-0" />
                       </>
                     )}
                     {!isToday && remaining > 0 && (
-                      <span className="ml-auto text-[9px] text-gray-400 dark:text-gray-600 font-medium">+{remaining}</span>
+                      <span className="ml-auto text-[11px] text-gray-500 dark:text-gray-500 font-medium">+{remaining}</span>
                     )}
                     {isToday && remaining > 0 && (
-                      <span className="text-[9px] text-gray-400 dark:text-gray-600 font-medium">+{remaining}</span>
+                      <span className="text-[11px] text-gray-500 dark:text-gray-500 font-medium">+{remaining}</span>
                     )}
                   </div>
 
@@ -222,7 +222,7 @@ export default function MonthView({ currentDate, tasks, selectedDate, onDateClic
                         <div
                           key={task.id}
                           className={clsx(
-                            'text-[9px] font-medium truncate rounded px-1 leading-[1.5] py-px',
+                            'text-[11px] font-medium truncate rounded px-1 leading-[1.5] py-px',
                             TYPE_PILL[type],
                           )}
                         >

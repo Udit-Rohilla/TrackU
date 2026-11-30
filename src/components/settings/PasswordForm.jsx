@@ -93,7 +93,7 @@ export default function PasswordForm({ email, requireCurrent = false, submitLabe
       {messages}
       <button type="submit" disabled={busy || !pw} className={primary}>{busy ? 'Saving…' : submitLabel}</button>
       {requireCurrent && (
-        <button type="button" onClick={() => { setStep('verify'); setPw(''); setPw2(''); setError('') }} className="w-full text-xs text-gray-400 hover:underline pt-1">Cancel</button>
+        <button type="button" onClick={() => { setStep('verify'); setPw(''); setPw2(''); setError('') }} className="w-full text-xs text-gray-500 hover:underline pt-1">Cancel</button>
       )}
     </form>
   )

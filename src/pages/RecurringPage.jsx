@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
+import PageHeader from '../components/ui/PageHeader'
 import Popover from '../components/ui/Popover'
 import { supabase } from '../lib/supabase'
 import { useRecurring, getDueStatus } from '../hooks/useRecurring'
@@ -47,7 +48,7 @@ export default function RecurringPage({ session }) {
   const [allTags, setAllTags]               = useState([])
   const [activeTab, setActiveTab]           = useState('all')
   const [tabKey, setTabKey]                 = useState(0)
-  const [searchQuery, setSearchQuery]       = useState('')
+  const searchQuery = ''   // page search moved to ⌘K (header search button)
   const [sortBy, setSortBy]                 = useState(() => localStorage.getItem('tracku_recurring_sort') || 'default')
   const [sortOpen, setSortOpen]             = useState(false)
   const [addingToColumn, setAddingToColumn] = useState(null)
@@ -72,7 +73,7 @@ export default function RecurringPage({ session }) {
       const q = searchQuery.toLowerCase()
       const match = t.title.toLowerCase().includes(q) ||
         t.tags?.some(tag => tag.name.toLowerCase().includes(q)) ||
-        t.notes?.toLowerCase().includes(q)
+        t.notes?.replace(/<[^>]+>/g, ' ').toLowerCase().includes(q)
       if (!match) return false
     }
     if (activeTab === 'upcoming') {
@@ -115,42 +116,14 @@ export default function RecurringPage({ session }) {
   const sortActive = sortBy !== 'default'
 
   if (loading) return (
-    <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading…</div>
+    <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
   )
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
 
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 md:px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
-        <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
-          <h1 className="text-title text-gray-900 dark:text-white">Recurring</h1>
-          <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium whitespace-nowrap tabular-nums">
-            {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="relative min-w-0">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">⌕</span>
-            <input
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search…"
-              className={`pl-7 ${searchQuery ? 'pr-8' : 'pr-2.5'} py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-[6.5rem] focus:w-36 transition-[width] md:w-40 md:focus:w-52`}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search"
-              >✕</button>
-            )}
-          </div>
-          <button
-            onClick={() => setAddingToColumn('daily')}
-            className="btn-primary whitespace-nowrap"
-          ><span className="md:hidden">+ New</span><span className="hidden md:inline">+ New Task</span></button>
-        </div>
-      </div>
+      <PageHeader title="Routines" count={tasks.length} unit="routine" actionLabel="New routine" onAction={() => setAddingToColumn('daily')} />
 
       {/* Tab strip + Sort button */}
       <div className="flex items-center border-b border-gray-100 dark:border-gray-800 shrink-0">
@@ -170,7 +143,7 @@ export default function RecurringPage({ session }) {
               >
                 {tab.label}
                 {tab.id !== 'all' && (
-                  <span className="ml-1.5 text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 px-1.5 py-0.5 rounded-full tabular-nums">
+                  <span className="ml-1.5 text-[11px] bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-1.5 py-0.5 rounded-full tabular-nums">
                     {tab.id === 'upcoming'
                       ? tasks.filter(t => { const s = getDueStatus(t); return s === 'upcoming' || s === 'due_tomorrow' }).length
                       : tasks.filter(t => getDueStatus(t) === 'done_today').length}

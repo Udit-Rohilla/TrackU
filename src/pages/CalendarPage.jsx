@@ -153,7 +153,7 @@ export default function CalendarPage({ session }) {
     : `${format(startOfWeek(currentDate), 'MMM d')} – ${format(endOfWeek(currentDate), 'MMM d, yyyy')}`
 
   if (loading) return (
-    <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading…</div>
+    <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
   )
 
   return (
@@ -255,7 +255,7 @@ export default function CalendarPage({ session }) {
               <div className="absolute top-full right-0 mt-2 w-72 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-2xl z-50 p-4">
 
                 {/* Task Status */}
-                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2.5">Task Status</p>
+                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2.5">Task Status</p>
                 <div className="flex flex-wrap gap-1.5 mb-4">
                   {STATUS_FILTERS.map(opt => (
                     <button key={opt.id} onClick={() => handleStatusFilter(opt.id)}
@@ -273,7 +273,7 @@ export default function CalendarPage({ session }) {
                 </div>
 
                 {/* Task Type */}
-                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2.5">Task Type</p>
+                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2.5">Task Type</p>
                 <div className="flex flex-wrap gap-1.5 mb-4">
                   {RECURRING_FILTERS.map(opt => (
                     <button key={opt.id} onClick={() => handleRecurringFilter(opt.id)}
@@ -290,7 +290,7 @@ export default function CalendarPage({ session }) {
                 {/* Tag */}
                 {allTags.length > 0 && (
                   <>
-                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2.5">Tag</p>
+                    <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2.5">Tag</p>
                     <div className="flex flex-wrap gap-1.5 mb-4">
                       <button onClick={() => setTagFilter('all')}
                         className={clsx(
@@ -337,7 +337,7 @@ export default function CalendarPage({ session }) {
           <div className="h-4" />
             {allTags.length > 0 && (
               <>
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Tag</p>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Tag</p>
                 <div className="flex flex-wrap gap-2 mb-5">
                   <button onClick={() => setTagFilter('all')}
                     className={clsx('px-3 py-1.5 rounded-xl text-sm font-medium transition-all active:scale-95',
@@ -355,7 +355,7 @@ export default function CalendarPage({ session }) {
                 </div>
               </>
             )}
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Type</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Type</p>
             <div className="flex gap-2 mb-5">
               {RECURRING_FILTERS.map(opt => (
                 <button key={opt.id} onClick={() => handleRecurringFilter(opt.id)}
@@ -366,7 +366,7 @@ export default function CalendarPage({ session }) {
                   )}>{opt.label}</button>
               ))}
             </div>
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Status</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Status</p>
             <div className="flex gap-2 mb-6">
               {STATUS_FILTERS.map(opt => (
                 <button key={opt.id} onClick={() => handleStatusFilter(opt.id)}

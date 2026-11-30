@@ -17,6 +17,7 @@ const PRIORITY_STYLES = {
   high:   'bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400',
   medium: 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400',
   low:    'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+  none:   'hidden',
 }
 
 function CompactCard({ task, type, onClick }) {
@@ -34,7 +35,7 @@ function CompactCard({ task, type, onClick }) {
       <p className={clsx(
         'text-sm font-medium leading-snug break-words',
         type === 'completed'
-          ? 'text-gray-400 dark:text-gray-500'
+          ? 'text-gray-500 dark:text-gray-400'
           : 'text-gray-800 dark:text-gray-200',
       )}>
         {task.title}
@@ -45,12 +46,12 @@ function CompactCard({ task, type, onClick }) {
           {task.tags?.slice(0, 3).map(tag => (
             <span
               key={tag.id}
-              className="text-[10px] px-1.5 py-0.5 rounded font-medium text-gray-500"
+              className="text-[11px] px-1.5 py-0.5 rounded font-medium text-gray-500"
               style={{ backgroundColor: `${tag.color}18` }}
             >{tag.name}</span>
           ))}
           {task.priority && (
-            <span className={clsx('text-[10px] px-1.5 py-0.5 rounded font-medium', PRIORITY_STYLES[task.priority])}>
+            <span className={clsx('text-[11px] px-1.5 py-0.5 rounded font-medium', PRIORITY_STYLES[task.priority])}>
               {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
             </span>
           )}
@@ -58,7 +59,7 @@ function CompactCard({ task, type, onClick }) {
       )}
 
       {task.timeLoggedMs > 0 && (
-        <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1 tabular-nums">
+        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 tabular-nums">
           {Math.floor(task.timeLoggedMs / 3_600_000)}h {Math.floor((task.timeLoggedMs % 3_600_000) / 60_000)}m logged
         </p>
       )}
@@ -74,7 +75,7 @@ function Section({ type, tasks, onTaskClick }) {
       <div className="flex items-center gap-1.5 mb-2">
         <span className={clsx('text-xs font-semibold', cfg.color)}>{cfg.icon}</span>
         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{cfg.label}</span>
-        <span className="text-xs text-gray-300 dark:text-gray-600 tabular-nums">{tasks.length}</span>
+        <span className="text-xs text-gray-300 dark:text-gray-500 tabular-nums">{tasks.length}</span>
       </div>
       <div className="space-y-2">
         {tasks.map(task => (
@@ -125,11 +126,11 @@ export default function DayPanel({ date, tasks, onClose, onTaskClick }) {
         <div className="flex items-start justify-between px-4 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
           <div>
             <p className="text-sm font-semibold text-gray-900 dark:text-white">{format(date, 'EEEE')}</p>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{format(date, 'MMMM d, yyyy')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{format(date, 'MMMM d, yyyy')}</p>
           </div>
           <button
             onClick={() => close()}
-            className="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-xs mt-0.5"
+            className="w-7 h-7 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-xs mt-0.5"
           >✕</button>
         </div>
 
@@ -137,7 +138,7 @@ export default function DayPanel({ date, tasks, onClose, onTaskClick }) {
         <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-6">
           {total === 0 ? (
             <div className="flex flex-col items-center justify-center h-32 gap-1">
-              <p className="text-sm text-gray-400 dark:text-gray-500">No tasks on this day</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">No tasks on this day</p>
             </div>
           ) : (
             <>

@@ -94,7 +94,7 @@ export default function LinkBubble({ editor, onEdit }) {
               <span className="truncate">{at.href.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
             </a>
           ) : (
-            <span className="text-meta text-gray-400 truncate">Unsupported link</span>
+            <span className="text-meta text-gray-500 truncate">Unsupported link</span>
           )}
           {editor.isEditable && (
             <>

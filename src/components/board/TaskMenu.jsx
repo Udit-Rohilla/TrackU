@@ -14,15 +14,15 @@ export default function TaskMenu({ task, actions, close }) {
   const run = fn => () => { close(); fn() }
   return (
     <>
-      <div className="px-3 pt-1.5 pb-1 text-xs text-gray-400 truncate">{task.title}</div>
+      <div className="px-3 pt-1.5 pb-1 text-xs text-gray-500 truncate">{task.title}</div>
       <button role="menuitem" className={row} onClick={run(() => actions.open(task))}>Open</button>
-      <div className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-400">Move to</div>
+      <div className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-gray-500">Move to</div>
       <div className="px-3 pb-2 flex flex-wrap gap-1">
         {STATUS_OPTIONS.map(s => (
           <button key={s.id} role="menuitem" className={chip(status === s.id)} onClick={run(() => actions.setStatus(task, s.id))}>{s.label}</button>
         ))}
       </div>
-      <div className="px-3 pt-1 pb-1 text-[11px] uppercase tracking-wide text-gray-400">Priority</div>
+      <div className="px-3 pt-1 pb-1 text-[11px] uppercase tracking-wide text-gray-500">Priority</div>
       <div className="px-3 pb-2 flex flex-wrap gap-1">
         {PRIORITY_OPTIONS.map(p => (
           <button key={p} role="menuitem" className={chip(task.priority === p)} onClick={run(() => actions.setPriority(task, p))}>{cap(p)}</button>

@@ -27,7 +27,7 @@ export default function NoteEditor({ noteId, listNote, actions, onBack, showBack
 }
 
 function Empty({ text }) {
-  return <div className="flex-1 flex items-center justify-center text-meta text-gray-400">{text}</div>
+  return <div className="flex-1 flex items-center justify-center text-meta text-gray-500">{text}</div>
 }
 
 function Editor({ note, listNote, actions, onBack, showBack }) {
@@ -145,7 +145,7 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
             <ChevronLeft size={22} /> Notes
           </Pressable>
         )}
-        <span className={clsx('text-meta mr-auto pl-1', status === 'error' ? 'text-red-500' : 'text-gray-400')} aria-live="polite">{trashed ? 'In Trash' : statusText}</span>
+        <span className={clsx('text-meta mr-auto pl-1', status === 'error' ? 'text-red-500' : 'text-gray-500')} aria-live="polite">{trashed ? 'In Trash' : statusText}</span>
         {trashed ? (
           <Pressable onClick={() => actions.restore(listNote || note)} className="flex items-center gap-1.5 px-2.5 h-9 rounded-lg text-body text-accent-600 dark:text-accent-400 hover:bg-gray-900/5 dark:hover:bg-white/5">
             <RotateCcw size={15} /> Restore
@@ -153,11 +153,11 @@ function Editor({ note, listNote, actions, onBack, showBack }) {
         ) : (
           <>
             <Pressable onClick={() => actions.setPinned(listNote || note, !pinned)} aria-label={pinned ? 'Unpin' : 'Pin'} aria-pressed={pinned}
-              className={clsx('w-9 h-9 rounded-lg flex items-center justify-center hover:bg-gray-900/5 dark:hover:bg-white/5', pinned ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400')}>
+              className={clsx('w-9 h-9 rounded-lg flex items-center justify-center hover:bg-gray-900/5 dark:hover:bg-white/5', pinned ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500')}>
               <Pin size={16} fill={pinned ? 'currentColor' : 'none'} />
             </Pressable>
             <Pressable onClick={async () => { await flush.current(); if (await actions.trash(listNote || note)) onBack?.() }} aria-label="Move to Trash"
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-gray-900/5 dark:hover:bg-white/5">
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:text-red-500 hover:bg-gray-900/5 dark:hover:bg-white/5">
               <Trash2 size={16} />
             </Pressable>
           </>

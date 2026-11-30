@@ -94,15 +94,15 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
                   'text-[2.75rem] leading-none font-black uppercase',
                   isToday
                     ? 'text-gray-800 dark:text-gray-100'
-                    : 'text-gray-500 dark:text-gray-500',
+                    : 'text-gray-500 dark:text-gray-400',
                 )}>
                   {format(day, 'EEEE')}
                 </h2>
                 <p className={clsx(
                   'text-sm mt-1.5 font-normal',
                   isToday
-                    ? 'text-gray-400 dark:text-gray-500'
-                    : 'text-gray-400/70 dark:text-gray-600',
+                    ? 'text-gray-500 dark:text-gray-400'
+                    : 'text-gray-500/70 dark:text-gray-500',
                 )}>
                   {format(day, 'MMMM d, yyyy')}
                   {isToday && (
@@ -127,7 +127,7 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
                   width="16" height="16" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
                   className={clsx(
-                    'transition-transform duration-200 text-gray-400 dark:text-gray-600',
+                    'transition-transform duration-200 text-gray-500 dark:text-gray-500',
                     isOpen ? 'rotate-180' : 'rotate-0',
                   )}
                 >
@@ -151,7 +151,7 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
                         <span className={clsx(
                           'text-sm font-medium leading-snug',
                           type === 'completed'
-                            ? 'text-gray-400 dark:text-gray-500'
+                            ? 'text-gray-500 dark:text-gray-400'
                             : 'text-gray-700 dark:text-gray-200',
                         )}>
                           {type === 'completed' && '✓ '}{task.title}
@@ -182,7 +182,7 @@ export default function MobileWeekView({ currentDate, tasks, onTaskClick, onAddT
                 ) : (
                   <button
                     onClick={() => { setAddingDay(i); setNewTitle('') }}
-                    className="mt-1 flex items-center gap-2 text-sm text-gray-400/70 dark:text-gray-600 hover:text-accent-500 dark:hover:text-accent-400 transition-colors active:opacity-60"
+                    className="mt-1 flex items-center gap-2 text-sm text-gray-500/70 dark:text-gray-500 hover:text-accent-500 dark:hover:text-accent-400 transition-colors active:opacity-60"
                   >
                     <span className="text-base leading-none">+</span>
                     <span>Add task</span>

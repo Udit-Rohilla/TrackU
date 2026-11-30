@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { format, isToday, isBefore, endOfDay } from 'date-fns'
 import clsx from 'clsx'
+import PageHeader from '../components/ui/PageHeader'
 import Popover from '../components/ui/Popover'
 import { supabase, recoverSession, withSessionRetry } from '../lib/supabase'
 import { computeTimeLogged } from '../lib/time'
@@ -99,7 +100,7 @@ export default function TodayPage({ session }) {
   const [allTags, setAllTags]           = useState([])
   const [loading, setLoading]           = useState(true)
   const [editingTask, setEditingTask]   = useState(null)
-  const [searchQuery, setSearchQuery]   = useState('')
+  const searchQuery = ''   // page search moved to ⌘K (header search button)
   const [addingTask, setAddingTask]     = useState(false)
   const [newTitle, setNewTitle]         = useState('')
   const [sortBy, setSortBy]             = useState(() => localStorage.getItem('tracku_today_sort') || 'deadline')
@@ -279,7 +280,7 @@ export default function TodayPage({ session }) {
       const q = searchQuery.toLowerCase()
       const match = t.title.toLowerCase().includes(q) ||
         t.tags?.some(tag => tag.name.toLowerCase().includes(q)) ||
-        t.notes?.toLowerCase().includes(q)
+        t.notes?.replace(/<[^>]+>/g, ' ').toLowerCase().includes(q)
       if (!match) return false
     }
     if (priorityFilter === 'recurring') { if (!t.is_recurring) return false }
@@ -299,40 +300,14 @@ export default function TodayPage({ session }) {
   const filterActive = priorityFilter !== 'all'
 
   if (loading) return (
-    <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading…</div>
+    <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
   )
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
 
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 md:px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
-        <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
-          <h1 className="text-title text-gray-900 dark:text-white">Today</h1>
-          <span className="hidden sm:inline text-xs text-gray-400 dark:text-gray-500 font-medium whitespace-nowrap">{format(new Date(), 'MMM d')}</span>
-          <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium whitespace-nowrap tabular-nums">
-            {totalCount} {totalCount === 1 ? 'task' : 'tasks'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="relative min-w-0">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">⌕</span>
-            <input
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search…"
-              className={`pl-7 ${searchQuery ? 'pr-8' : 'pr-2.5'} py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 w-[6.5rem] focus:w-36 transition-[width] md:w-40 md:focus:w-52`}
-            />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search">✕</button>
-            )}
-          </div>
-          <button
-            onClick={() => setAddingTask(true)}
-            className="btn-primary whitespace-nowrap"
-          ><span className="md:hidden">+ New</span><span className="hidden md:inline">+ New Task</span></button>
-        </div>
-      </div>
+      <PageHeader title="Today" sub={format(new Date(), 'EEE, MMM d')} count={totalCount} actionLabel="New task" onAction={() => setAddingTask(true)} />
 
       {/* Tag + control strip */}
       <div className="flex items-center border-b border-gray-100 dark:border-gray-800 shrink-0">
@@ -456,7 +431,7 @@ export default function TodayPage({ session }) {
                 placeholder="Task title…"
                 className="w-full text-sm bg-transparent text-gray-900 dark:text-white outline-none placeholder-gray-300 dark:placeholder-gray-600"
               />
-              <p className="text-xs text-gray-300 dark:text-gray-600 mt-1.5">↵ Add · Esc Cancel · Deadline set to today</p>
+              <p className="text-xs text-gray-300 dark:text-gray-500 mt-1.5">↵ Add · Esc Cancel · Deadline set to today</p>
             </div>
           )}
 
@@ -466,7 +441,7 @@ export default function TodayPage({ session }) {
               <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
                 {searchQuery || filterActive || tagFilter !== 'all' ? 'No tasks match your filters' : "You're all caught up"}
               </p>
-              <p className="text-xs text-gray-300 dark:text-gray-600">
+              <p className="text-xs text-gray-300 dark:text-gray-500">
                 {!searchQuery && !filterActive && tagFilter === 'all' && 'Nothing in progress or due today'}
               </p>
             </div>
@@ -481,7 +456,7 @@ export default function TodayPage({ session }) {
                     <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                       {section.label}
                     </span>
-                    <span className="text-xs text-gray-300 dark:text-gray-600 tabular-nums">{sectionTasks.length}</span>
+                    <span className="text-xs text-gray-300 dark:text-gray-500 tabular-nums">{sectionTasks.length}</span>
                   </div>
                   {sectionTasks.length === 0 ? (
                     <p className="text-xs text-gray-300 dark:text-gray-700 pl-4">{section.emptyText}</p>

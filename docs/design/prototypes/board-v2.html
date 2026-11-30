@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Board v2 (statuses, priority, activity)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+:root { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --lane:#f7f7f9; --card:#fff; --hover:#f2f2f5; --pop:#fff; --acc:#6d28d9; --spring: cubic-bezier(.32,1.25,.5,1); --out: cubic-bezier(.2,.8,.2,1) }
+@media (prefers-color-scheme: dark) { :root { --ink:#f4f4f6; --ink2:#c9c9d1; --mute:#8b8b98; --line:#24242c; --bg:#0c0c11; --lane:#101016; --card:#17171e; --hover:#1f1f28; --pop:#1b1b23; --acc:#a78bfa } }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e9e9ec; color: var(--ink); padding: 20px; -webkit-font-smoothing: antialiased }
+@media (prefers-color-scheme: dark) { body { background: #050507 } }
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; outline: 0 }
+button { cursor: pointer }
+.hint { font: 500 12.5px/1.5 system-ui; color: #666; margin: 0 0 12px 2px; max-width: 1500px }
+.app { width: 1500px; height: 820px; border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); display: flex; flex-direction: column; position: relative }
+.top { height: 50px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 18px; font-size: 13px }
+.top h1 { font-size: 15px; font-weight: 600 } .top .sp { flex: 1 }
+.btn { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line); color: var(--ink2) } .btn:hover { background: var(--hover) }
+.board { flex: 1; display: flex; gap: 10px; padding: 12px 14px; overflow-x: auto; min-height: 0 }
+.lane { flex: 0 0 300px; background: var(--lane); border-radius: 12px; display: flex; flex-direction: column; min-height: 0 }
+.lane.fold { flex-basis: 44px; cursor: pointer } .lane.fold .lh { writing-mode: vertical-rl; padding: 14px 0; align-self: center } .lane.fold .cards, .lane.fold .lh .act { display: none }
+.lh { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; font-size: 13px; font-weight: 600 } .lh b { color: var(--mute); font-weight: 500 } .lh .act { margin-left: auto; color: var(--mute); display: flex; gap: 4px } .lh .act button { padding: 2px 6px; border-radius: 6px } .lh .act button:hover { background: var(--hover) }
+.cards { padding: 0 8px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 13.5px; line-height: 1.35; cursor: pointer; transition: border-color .12s, transform .2s var(--out) }
+.card:hover { border-color: color-mix(in srgb, var(--mute) 45%, transparent) }
+.card .id { font-size: 12px; color: var(--mute); display: flex; justify-content: space-between; margin-bottom: 4px }
+.card .title { display: grid; grid-template-columns: 18px 1fr; gap: 7px; align-items: start }
+.card .row2 { display: flex; gap: 6px; margin-top: 8px; align-items: center; font-size: 12px; color: var(--mute) }
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink2) } .pill:hover { background: var(--hover) }
+.tagdot { width: 7px; height: 7px; border-radius: 2px; background: var(--c) }
+.ico { width: 15px; height: 15px; flex-shrink: 0; margin-top: 1px; border-radius: 50%; display: inline-grid; place-items: center }
+.ico.backlog { border: 1.5px dashed var(--mute) } .ico.unstarted { border: 1.5px solid var(--mute) }
+.ico.started { border: 1.5px solid var(--sc); background: conic-gradient(var(--sc) 0 var(--p, 50%), transparent 0); background-clip: content-box; padding: 2px }
+.ico.completed { background: var(--sc) } .ico.completed::after { content: ''; width: 5px; height: 3px; border: solid #fff; border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg) translate(1px,-1px) }
+.ico.canceled { background: var(--mute) } .ico.canceled::after { content: '×'; color: var(--bg); font-size: 11px; line-height: 1 }
+.bars { display: inline-flex; gap: 1.5px; align-items: flex-end; height: 11px } .bars i { width: 3px; background: currentColor; border-radius: 1px; opacity: .3 } .bars i:nth-child(1) { height: 5px } .bars i:nth-child(2) { height: 8px } .bars i:nth-child(3) { height: 11px }
+.bars.l1 i:nth-child(1), .bars.l2 i:nth-child(-n+2), .bars.l3 i { opacity: 1 }
+.urgent { width: 13px; height: 13px; border-radius: 3px; background: #f97316; color: #fff; font-size: 10px; font-weight: 700; display: inline-grid; place-items: center }
+.nopri { letter-spacing: 1px; color: var(--mute) }
+/* menus */
+.menu { position: absolute; z-index: 30; width: 250px; background: var(--pop); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 40px -12px rgba(0,0,0,.3); padding: 4px; transform-origin: top left; animation: pop .16s var(--out) }
+@keyframes pop { from { opacity: 0; transform: scale(.96) translateY(-4px) } }
+.menu input { width: 100%; padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--line); margin-bottom: 4px } .menu input::placeholder { color: var(--mute) }
+.mi { display: grid; grid-template-columns: 18px 1fr auto 14px; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 7px; font-size: 13px; width: 100%; text-align: left }
+.mi.on, .mi:hover { background: var(--hover) } .mi kbd { font: 11px 'Geist Variable'; color: var(--mute) } .mi .ck { color: var(--ink) }
+.group { font-size: 11px; color: var(--mute); padding: 6px 10px 2px; text-transform: none; letter-spacing: .02em }
+/* detail */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.18); z-index: 20; display: none } .scrim.on { display: block }
+.detail { position: absolute; top: 0; right: 0; bottom: 0; width: 760px; background: var(--bg); border-left: 1px solid var(--line); z-index: 21; display: grid; grid-template-columns: 1fr 230px; transform: translateX(102%); transition: transform .4s var(--spring) }
+.detail.open { transform: none }
+.dmain { padding: 22px 26px; overflow-y: auto; border-right: 1px solid var(--line) }
+.dmain .id { font-size: 12px; color: var(--mute) } .dmain h2 { font-size: 21px; font-weight: 620; letter-spacing: -.02em; margin: 6px 0 12px; line-height: 1.3 }
+.desc { font-size: 14px; line-height: 1.6; color: var(--ink2); min-height: 70px; border-radius: 8px; padding: 6px 8px; margin: 0 -8px } .desc:hover { background: var(--hover) } .desc li { margin-left: 18px }
+.sect { font-size: 12px; font-weight: 600; color: var(--mute); margin: 22px 0 10px; display: flex; gap: 10px } .sect button { font-weight: 500 } .sect .on { color: var(--ink) }
+.ev { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; font-size: 13px; color: var(--mute); padding: 5px 0; align-items: center } .ev b { color: var(--ink2); font-weight: 550 } .ev time { font-size: 12px }
+.av { width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg,#8b5cf6,#3b82f6); color: #fff; font-size: 10px; font-weight: 600; display: grid; place-items: center }
+.cm { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 6px 0 6px 30px; font-size: 13.5px; color: var(--ink2); line-height: 1.5 } .cm .who { font-size: 12px; color: var(--mute); margin-bottom: 3px }
+.compose { margin: 12px 0 0 30px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; gap: 8px } .compose textarea { flex: 1; resize: none; font-size: 13.5px; height: 22px } .compose button { color: var(--acc); font-weight: 600; font-size: 13px }
+.dside { padding: 22px 16px; font-size: 13px; display: flex; flex-direction: column; gap: 4px } .dside .k { font-size: 12px; color: var(--mute); margin-top: 10px }
+.dside .pill { border: 0; justify-content: flex-start; height: 30px; width: 100%; padding: 0 8px; margin: 0 -8px } .time { font-variant-numeric: tabular-nums; color: var(--ink2) }
+/* manage statuses */
+.mgr { position: absolute; top: 60px; left: 50%; width: 520px; margin-left: -260px; background: var(--pop); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.35); z-index: 25; padding: 16px; display: none } .mgr.on { display: block; animation: pop .2s var(--out) }
+.mgr h3 { font-size: 15px; font-weight: 620; margin-bottom: 2px } .mgr p { font-size: 12.5px; color: var(--mute); margin-bottom: 10px }
+.srow { display: grid; grid-template-columns: 14px 18px 1fr 110px 24px; gap: 8px; align-items: center; padding: 6px 4px; border-radius: 8px; font-size: 13px } .srow:hover { background: var(--hover) }
+.srow input { padding: 3px 4px; border-radius: 5px } .srow input:focus { background: var(--hover) } .srow select { font: inherit; font-size: 12px; color: var(--mute); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px } .grip { color: var(--mute); cursor: grab; font-size: 11px }
+.srow .del { color: var(--mute) } .addst { color: var(--mute); font-size: 13px; padding: 8px 4px }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation: none !important } }
+</style>
+</head>
+<body>
+<p class="hint">Click a card's <b>status circle</b> or <b>priority</b> to change it right on the board (type to filter or press a number). Click a card for details: description, comments, and an activity log with times. <b>Statuses</b> (top right) lets you add, rename, reorder or delete statuses; each has a type that tells TrackU what it means.</p>
+<div class="app" id="app">
+  <div class="top"><h1>Board</h1><span class="sp"></span><button class="btn" data-mgr>Statuses</button><button class="btn" style="background:var(--ink);color:var(--bg);border-color:var(--ink)">New task  <span style="opacity:.6">C</span></button></div>
+  <div class="board" id="board"></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="detail" id="detail"></div>
+  <div class="mgr" id="mgr"></div>
+</div>
+<script>
+const TYPES = { backlog: 'Backlog', unstarted: 'Not started', started: 'Started', completed: 'Completed', canceled: 'Canceled' }
+let statuses = [
+  { id: 's1', name: 'Ideas', type: 'backlog', color: '#8b8b98' },
+  { id: 's2', name: 'Backlog', type: 'backlog', color: '#8b8b98' },
+  { id: 's3', name: 'Committed', type: 'unstarted', color: '#8b8b98' },
+  { id: 's4', name: 'In Progress', type: 'started', color: '#eab308', p: '35%' },
+  { id: 's5', name: 'In Review', type: 'started', color: '#22c55e', p: '70%' },
+  { id: 's6', name: 'Done', type: 'completed', color: '#6d28d9' },
+  { id: 's7', name: 'Canceled', type: 'canceled', color: '#8b8b98' },
+]
+const PRI = [['none', 'No priority'], ['urgent', 'Urgent'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]
+const TAGS = { Work: '#059669', TrackU: '#7c3aed', Personal: '#2563eb' }
+let tasks = [
+  ['Email content changes: reports, OTP, tickets', 's2', 'none', 'Work'], ['Store each task’s activity and let subtasks become tasks', 's2', 'high', 'TrackU', 'Thu'],
+  ['Multiple tabs', 's1', 'low', 'TrackU'], ['Let users set reminder time and frequency', 's4', 'urgent', 'Work', 'Today'],
+  ['Book flights to Goa', 's3', 'medium', 'Personal', 'Dec 5'], ['CleverTap events reduction', 's5', 'high', 'Work'], ['Review PR #42', 's6', 'medium', 'Personal'],
+].map(([t, s, p, tag, due], i) => ({ id: 'TU-' + (12 + i), t, s, p, tag, due, log: [['created', '3d ago']] }))
+let open = null
+const $ = s => document.querySelector(s)
+const st = id => statuses.find(s => s.id === id)
+const ico = s => `<span class="ico ${s.type}" style="--sc:${s.color};--p:${s.p || '50%'}"></span>`
+const pri = p => p === 'urgent' ? '<span class="urgent">!</span>' : p === 'none' ? '<span class="nopri">---</span>' : `<span class="bars ${{ high: 'l3', medium: 'l2', low: 'l1' }[p]}"><i></i><i></i><i></i></span>`
+const now = () => 'just now'
+
+function renderBoard() {
+  $('#board').innerHTML = statuses.map(s => { const list = tasks.filter(t => t.s === s.id); const fold = s.type === 'canceled' && !list.length
+    return `<div class="lane ${fold ? 'fold' : ''}"><div class="lh">${ico(s)}${s.name}<b>${list.length}</b><span class="act"><button title="More">···</button><button title="Add">+</button></span></div>
+    <div class="cards">${list.map(x => `<div class="card" data-id="${x.id}"><div class="id"><span>${x.id}</span>${x.due ? `<span>${x.due}</span>` : ''}</div>
+      <div class="title"><button data-menu="status" data-id="${x.id}" aria-label="Status">${ico(st(x.s))}</button><span>${x.t}</span></div>
+      <div class="row2"><button class="pill" data-menu="pri" data-id="${x.id}" aria-label="Priority">${pri(x.p)}</button><span class="pill"><span class="tagdot" style="--c:${TAGS[x.tag]}"></span>${x.tag}</span></div></div>`).join('')}</div></div>` }).join('')
+}
+// ── inline menus with type-to-filter + number keys
+function openMenu(kind, id, anchor) {
+  closeMenu(); const x = tasks.find(t => t.id === id), r = anchor.getBoundingClientRect(), a = $('#app').getBoundingClientRect()
+  const items = kind === 'status' ? statuses.map((s, i) => ({ key: s.id, label: s.name, icon: ico(s), n: i + 1, on: s.id === x.s, group: TYPES[s.type] })) : PRI.map(([k, l], i) => ({ key: k, label: l, icon: pri(k), n: i, on: k === x.p }))
+  const m = document.createElement('div'); m.className = 'menu'; m.style.left = (r.left - a.left) + 'px'; m.style.top = (r.bottom - a.top + 6) + 'px'
+  m.innerHTML = `<input placeholder="${kind === 'status' ? 'Change status…' : 'Set priority…'}" /><div class="items"></div>`
+  const draw = q => { let last; m.querySelector('.items').innerHTML = items.filter(i => i.label.toLowerCase().includes(q)).map((i, k) => { const g = kind === 'status' && i.group !== last && !q ? `<div class="group">${i.group}</div>` : ''; last = i.group
+    return g + `<button class="mi ${k === 0 && q ? 'on' : ''}" data-pick="${i.key}">${i.icon}<span>${i.label}</span><kbd>${i.n}</kbd><span class="ck">${i.on ? '✓' : ''}</span></button>` }).join('') }
+  draw(''); $('#app').appendChild(m); const inp = m.querySelector('input'); inp.focus()
+  inp.oninput = () => draw(inp.value.toLowerCase())
+  inp.onkeydown = e => { if (/^[0-9]$/.test(e.key) && !inp.value) { const it = items.find(i => i.n === +e.key); if (it) { e.preventDefault(); pick(it.key) } }
+    if (e.key === 'Enter') m.querySelector('.mi')?.click(); if (e.key === 'Escape') closeMenu() }
+  const pick = key => { if (kind === 'status') { if (x.s !== key) x.log.push(['status', `${st(x.s).name} → ${st(key).name}`, now()]); x.s = key } else { if (x.p !== key) x.log.push(['priority', `${PRI.find(p => p[0] === x.p)[1]} → ${PRI.find(p => p[0] === key)[1]}`, now()]); x.p = key } closeMenu(); renderBoard(); if (open === x.id) renderDetail() }
+  m.onclick = e => { const b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick) }
+}
+const closeMenu = () => document.querySelectorAll('.menu').forEach(m => m.remove())
+// ── detail: description, comments + activity (timings), properties
+function renderDetail() {
+  const x = tasks.find(t => t.id === open); if (!x) return
+  const s = st(x.s)
+  const events = x.log.map(([k, v, t]) => k === 'created' ? `<div class="ev"><span class="av">U</span><span><b>You</b> created the task</span><time>${v}</time></div>`
+    : k === 'comment' ? `<div class="cm"><div class="who">You · ${t}</div>${v}</div>` : `<div class="ev"><span class="av">U</span><span><b>You</b> changed ${k}: ${v}</span><time>${t}</time></div>`).join('')
+  $('#detail').innerHTML = `<div class="dmain"><div class="id">${x.id}</div><h2 contenteditable="true">${x.t}</h2>
+    <div class="desc" contenteditable="true">Add a description… <span style="opacity:.7">(rich text: headings, checklists, links)</span></div>
+    <div class="sect"><span class="on">Activity</span></div>${events}
+    <div class="compose"><textarea placeholder="Leave a comment…"></textarea><button data-comment>Comment</button></div></div>
+    <div class="dside"><div class="k">Status</div><button class="pill" data-menu="status" data-id="${x.id}">${ico(s)} ${s.name}</button>
+    <div class="k">Priority</div><button class="pill" data-menu="pri" data-id="${x.id}">${pri(x.p)} ${PRI.find(p => p[0] === x.p)[1]}</button>
+    <div class="k">Due</div><span class="pill" style="border:0">${x.due || 'No date'}</span><div class="k">Label</div><span class="pill" style="border:0"><span class="tagdot" style="--c:${TAGS[x.tag]}"></span>${x.tag}</span>
+    <div class="k">Time tracked</div><span class="time">2h 14m · started Nov 26</span><div class="k">Created</div><span class="time">Nov 26, 10:42</span></div>`
+}
+// ── manage statuses
+function renderMgr() {
+  $('#mgr').innerHTML = `<h3>Statuses</h3><p>Add, rename, drag to reorder or delete. The type tells TrackU what a status means: <b>Started</b> runs the timer, <b>Completed</b> counts as done and stops reminders, <b>Canceled</b> hides it.</p>
+  ${statuses.map((s, i) => `<div class="srow"><span class="grip">⋮⋮</span>${ico(s)}<input value="${s.name}" data-name="${i}" /><select data-type="${i}">${Object.entries(TYPES).map(([k, l]) => `<option value="${k}" ${k === s.type ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="del" data-del="${i}" title="Delete">✕</button></div>`).join('')}
+  <button class="addst" data-addst>+ Add status</button>`
+}
+document.addEventListener('click', e => {
+  const t = e.target
+  if (t.closest('[data-menu]')) { e.stopPropagation(); const b = t.closest('[data-menu]'); return openMenu(b.dataset.menu, b.dataset.id, b) }
+  if (t.closest('.menu')) return
+  closeMenu()
+  if (t.closest('[data-mgr]')) { renderMgr(); $('#mgr').classList.add('on'); $('#scrim').classList.add('on'); return }
+  if (t.closest('[data-addst]')) { statuses.splice(statuses.length - 1, 0, { id: 's' + Date.now(), name: 'New status', type: 'started', color: '#3b82f6' }); renderMgr(); renderBoard(); return }
+  if (t.closest('[data-del]')) { const i = +t.closest('[data-del]').dataset.del, gone = statuses[i]; if (tasks.some(x => x.s === gone.id)) { alert(`Move the tasks in “${gone.name}” first, or they go to Backlog.`); tasks.filter(x => x.s === gone.id).forEach(x => x.s = 's2') } statuses.splice(i, 1); renderMgr(); renderBoard(); return }
+  if (t.closest('[data-comment]')) { const ta = $('#detail textarea'); if (ta.value.trim()) { tasks.find(x => x.id === open).log.push(['comment', ta.value.trim(), now()]); renderDetail() } return }
+  if (t.id === 'scrim') { $('#detail').classList.remove('open'); $('#mgr').classList.remove('on'); t.classList.remove('on'); open = null; return }
+  const card = t.closest('.card'); if (card) { open = card.dataset.id; renderDetail(); $('#detail').classList.add('open'); $('#scrim').classList.add('on') }
+})
+document.addEventListener('input', e => { const i = e.target.dataset.name; if (i != null) { statuses[i].name = e.target.value; renderBoard() } })
+document.addEventListener('change', e => { const i = e.target.dataset.type; if (i != null) { statuses[i].type = e.target.value; renderMgr(); renderBoard() } })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); $('#detail').classList.remove('open'); $('#mgr').classList.remove('on'); $('#scrim').classList.remove('on'); open = null } })
+renderBoard()
+</script>
+</body>
+</html>

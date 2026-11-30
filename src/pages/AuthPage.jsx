@@ -94,7 +94,7 @@ export default function AuthPage() {
 
         <div className="flex items-center gap-3 my-4">
           <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
-          <span className="text-xs text-gray-400">or</span>
+          <span className="text-xs text-gray-500">or</span>
           <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
         </div>
 
@@ -111,7 +111,7 @@ export default function AuthPage() {
           Continue with Google
         </button>
 
-        <p className="text-center text-xs text-gray-400 mt-4">
+        <p className="text-center text-xs text-gray-500 mt-4">
           {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
           <button
             onClick={() => setIsSignUp(!isSignUp)}

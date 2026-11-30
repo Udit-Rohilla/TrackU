@@ -35,7 +35,7 @@ export default function App() {
   }, [])
 
   if (session === undefined) return (
-    <div className="h-screen flex items-center justify-center text-gray-400 text-sm">
+    <div className="h-screen flex items-center justify-center text-gray-500 text-sm">
       Loading…
     </div>
   )

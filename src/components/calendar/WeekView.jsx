@@ -10,12 +10,12 @@ const TYPE_STYLE = {
   completed: { border: 'border-l-green-400',  bg: 'bg-gray-50/80 dark:bg-gray-800/30',     label: 'Done',      labelCls: 'text-green-500 dark:text-green-400' },
 }
 
-const PRIORITY_LABEL = { urgent: 'Urgent', high: 'High', medium: 'Med', low: 'Low' }
+const PRIORITY_LABEL = { urgent: 'Urgent', high: 'High', medium: 'Med', low: 'Low', none: '' }
 const PRIORITY_CLS = {
   urgent: 'text-red-500 dark:text-red-400',
   high:   'text-orange-500 dark:text-orange-400',
   medium: 'text-blue-500 dark:text-blue-400',
-  low:    'text-gray-400 dark:text-gray-500',
+  low:    'text-gray-500 dark:text-gray-400',
 }
 
 function WeekTaskCard({ task, type, onClick }) {
@@ -44,26 +44,26 @@ function WeekTaskCard({ task, type, onClick }) {
 
       {/* Meta row */}
       <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-1">
-        <span className={clsx('text-[10px] font-medium', s.labelCls)}>{s.label}</span>
+        <span className={clsx('text-[11px] font-medium', s.labelCls)}>{s.label}</span>
 
-        {task.priority && !isDone && (
-          <span className={clsx('text-[10px] font-medium', PRIORITY_CLS[task.priority])}>
+        {task.priority && task.priority !== 'none' && !isDone && (
+          <span className={clsx('text-[11px] font-medium', PRIORITY_CLS[task.priority])}>
             · {PRIORITY_LABEL[task.priority]}
           </span>
         )}
 
         {isInProgress && !isDone && (
-          <span className="text-[10px] font-medium text-amber-500 dark:text-amber-400">· Active</span>
+          <span className="text-[11px] font-medium text-amber-500 dark:text-amber-400">· Active</span>
         )}
 
         {task.deadline && !isDone && (
-          <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+          <span className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
             · {format(new Date(task.deadline), 'h:mm a')}
           </span>
         )}
 
         {type === 'recurring' && !task.deadline && (
-          <span className="text-[10px] text-gray-400 dark:text-gray-500">↺</span>
+          <span className="text-[11px] text-gray-500 dark:text-gray-400">↺</span>
         )}
       </div>
 
@@ -76,7 +76,7 @@ function WeekTaskCard({ task, type, onClick }) {
               style={{ width: `${(task.subtaskDoneCount / task.subtaskCount) * 100}%` }}
             />
           </div>
-          <span className="text-[9px] text-gray-400 dark:text-gray-500 tabular-nums shrink-0">
+          <span className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums shrink-0">
             {task.subtaskDoneCount}/{task.subtaskCount}
           </span>
         </div>
@@ -119,8 +119,8 @@ export default function WeekView({ currentDate, tasks, onTaskClick }) {
                 : 'border-b border-gray-100 dark:border-gray-800',
             )}>
               <div className={clsx(
-                'text-[10px] font-semibold uppercase tracking-widest mb-0.5',
-                isToday ? 'text-accent-500 dark:text-accent-400' : 'text-gray-400 dark:text-gray-500',
+                'text-[11px] font-semibold uppercase tracking-widest mb-0.5',
+                isToday ? 'text-accent-500 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400',
               )}>
                 {format(day, 'EEE')}
               </div>
@@ -133,7 +133,7 @@ export default function WeekView({ currentDate, tasks, onTaskClick }) {
               {/* Task count badge */}
               {taskCount > 0 && (
                 <span className={clsx(
-                  'absolute top-2 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums',
+                  'absolute top-2 right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[11px] font-bold flex items-center justify-center tabular-nums',
                   isToday
                     ? 'bg-accent-200 dark:bg-accent-800/60 text-accent-700 dark:text-accent-300'
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400',

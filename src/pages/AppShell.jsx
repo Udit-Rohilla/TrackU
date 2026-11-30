@@ -4,18 +4,27 @@ import {
   LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
 } from 'lucide-react'
 import BoardPage from './BoardPage'
-import RecurringPage from './RecurringPage'
-import TodayPage from './TodayPage'
-import DashboardPage from './DashboardPage'
-import CalendarPage from './CalendarPage'
-import SettingsPage from './SettingsPage'
 // Notes (and the Tiptap editor) load only when you open Notes.
-const NotesPage = lazy(() => import('./NotesPage'))
+// Board loads with the app; every other page is its own chunk, fetched on first visit
+// (and prefetched right after start-up so switching tabs stays instant).
+const pageImports = {
+  today: () => import('./TodayPage'),
+  calendar: () => import('./CalendarPage'),
+  recurring: () => import('./RecurringPage'),
+  dashboard: () => import('./DashboardPage'),
+  settings: () => import('./SettingsPage'),
+  notes: () => import('./NotesPage'),
+}
+const TodayPage = lazy(pageImports.today)
+const CalendarPage = lazy(pageImports.calendar)
+const RecurringPage = lazy(pageImports.recurring)
+const DashboardPage = lazy(pageImports.dashboard)
+const SettingsPage = lazy(pageImports.settings)
+const NotesPage = lazy(pageImports.notes)
 import CommandPalette from '../components/CommandPalette'
-import Pressable from '../components/ui/Pressable'
+import MobileTabBar from '../components/MobileTabBar'
 import * as m from 'motion/react-m'
 import { AnimatePresence } from 'motion/react'
-import { spring } from '../lib/motion'
 import { supabase } from '../lib/supabase'
 
 // Grouped navigation: what you plan vs. what you track.
@@ -32,12 +41,11 @@ const NAV_GROUPS = [
   {
     label: 'Track',
     items: [
-      { to: '/recurring', label: 'Recurring', short: 'Routines', icon: Repeat2   },
-      { to: '/dashboard', label: 'Dashboard', short: 'Stats', icon: BarChart2 },
+      { to: '/recurring', label: 'Routines', icon: Repeat2   },
+      { to: '/dashboard', label: 'Stats', icon: BarChart2 },
     ],
   },
 ]
-const navItems = NAV_GROUPS.flatMap(g => g.items)
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -70,7 +78,7 @@ function SideLink({ to, label, icon: Icon }) {
           <Icon
             size={16}
             strokeWidth={isActive ? 2.2 : 1.8}
-            className={isActive ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400 dark:text-gray-500'}
+            className={isActive ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400'}
           />
           {label}
         </>
@@ -100,6 +108,20 @@ export default function AppShell({ session }) {
       })
   }, [session.user.id])
 
+  // Warm the other page chunks once the app is idle.
+  useEffect(() => {
+    const warm = () => Object.values(pageImports).forEach(load => load().catch(() => {}))
+    const id = 'requestIdleCallback' in window ? requestIdleCallback(warm, { timeout: 3000 }) : setTimeout(warm, 1500)
+    return () => ('cancelIdleCallback' in window ? cancelIdleCallback(id) : clearTimeout(id))
+  }, [])
+
+  // Page headers' search buttons open the palette.
+  useEffect(() => {
+    const open = () => setPaletteOpen(true)
+    window.addEventListener('tracku:palette', open)
+    return () => window.removeEventListener('tracku:palette', open)
+  }, [])
+
   // ⌘K / Ctrl+K opens the command palette from anywhere.
   useEffect(() => {
     function onKey(e) {
@@ -122,11 +144,11 @@ export default function AppShell({ session }) {
           <Logo />
           <button
             onClick={() => setPaletteOpen(true)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5 text-meta text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-gray-200/80 dark:border-white/10 bg-white/60 dark:bg-white/5 text-meta text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
           >
             <Search size={13} />
             <span className="flex-1 text-left">Search or jump to…</span>
-            <kbd className="font-mono text-label text-gray-400 border border-gray-200 dark:border-white/10 rounded px-1 py-px">
+            <kbd className="font-mono text-label text-gray-500 border border-gray-200 dark:border-white/10 rounded px-1 py-px">
               {isMac ? '⌘K' : 'Ctrl K'}
             </kbd>
           </button>
@@ -160,10 +182,11 @@ export default function AppShell({ session }) {
             key={location.pathname}
             className="flex-1 min-h-0 flex flex-col"
             // Opacity only: a transform here would break position:fixed sheets inside pages.
-            initial={{ opacity: 0 }}
+            initial={{ opacity: 0.6 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
           >
+          <Suspense fallback={<div className="flex-1" />}>
           <Routes>
             <Route path="/" element={<BoardPage session={session} />} />
             <Route path="/today" element={<TodayPage session={session} />} />
@@ -172,45 +195,15 @@ export default function AppShell({ session }) {
             <Route path="/calendar" element={<CalendarPage session={session} />} />
             <Route path="/settings" element={<SettingsPage session={session} />} />
             <Route path="/notes" element={
-              <Suspense fallback={<div className="flex-1 flex items-center justify-center text-meta text-gray-400">Loading…</div>}>
-                <NotesPage session={session} />
-              </Suspense>
+<NotesPage session={session} />
             } />
           </Routes>
+          </Suspense>
           </m.div>
       </main>
 
-      {/* Mobile bottom nav */}
-      <nav className="glass md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200/70 dark:border-white/10 pb-safe">
-        <div className="flex">
-          {[...navItems, { to: '/settings', label: 'Settings', icon: Settings }].map(({ to, label, short, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `flex-1 flex flex-col items-center py-2 min-h-[52px] justify-center text-[10px] font-medium transition-colors min-w-0 select-none ${
-                  isActive ? 'text-accent-600 dark:text-accent-400' : 'text-gray-400 dark:text-gray-500'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <Pressable as="span" scale={0.86} className="relative flex flex-col items-center gap-1 w-full">
-                  {isActive && (
-                    <m.span
-                      layoutId="tabbar-pill"
-                      transition={spring.snappy}
-                      className="absolute -top-1 h-8 w-12 rounded-full bg-accent-500/10 dark:bg-accent-400/15"
-                    />
-                  )}
-                  <Icon size={20} strokeWidth={isActive ? 2.2 : 1.8} className="relative" />
-                  <span className="relative truncate w-full text-center">{short || label}</span>
-                </Pressable>
-              )}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+      {/* Phone: 5-slot tab bar (Today · Board · + · Calendar · More) */}
+      <MobileTabBar />
 
       <AnimatePresence>{paletteOpen && <CommandPalette key="palette" session={session} onClose={() => setPaletteOpen(false)} />}</AnimatePresence>
     </div>

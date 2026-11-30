@@ -2,14 +2,8 @@ import { useRef, useEffect, useState, Fragment } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import clsx from 'clsx'
+import { StatusIcon } from './StatusMenu'
 import TaskCard from './TaskCard'
-
-const COLUMN_META = {
-  not_started: { dot: 'bg-gray-400' },
-  in_progress: { dot: 'bg-blue-500' },
-  on_hold:     { dot: 'bg-orange-400' },
-  done:        { dot: 'bg-green-500' },
-}
 
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
@@ -22,17 +16,27 @@ function DropLine() {
   )
 }
 
+// Column count that pops only when it changes after the column appears.
+function BumpCount({ n }) {
+  const ref = useRef(null)
+  const prev = useRef(n)
+  useEffect(() => {
+    if (prev.current !== n && ref.current) { ref.current.classList.remove('count-bump'); void ref.current.offsetWidth; ref.current.classList.add('count-bump') }
+    prev.current = n
+  }, [n])
+  return <span ref={ref} className="inline-block text-xs text-gray-500 dark:text-gray-500 font-medium tabular-nums">{n}</span>
+}
+
 export default function KanbanColumn({
   id, label, tasks, onAddTask, onCardClick, onHold,
   isAdding, onStartAdding, onStopAdding, allTags, activeFilterTagId,
-  dropIndicator,
+  dropIndicator, status,
 }) {
   const { setNodeRef, isOver } = useDroppable({ id })
   const [newTitle, setNewTitle]             = useState('')
   const [selectedTagIds, setSelectedTagIds] = useState(new Set())
   const inputRef = useRef(null)
   const cancelRef = useRef(false)
-  const meta = COLUMN_META[id]
 
   useEffect(() => {
     if (isAdding) {
@@ -75,9 +79,9 @@ export default function KanbanColumn({
     <div className="flex flex-col w-full md:self-start">
       {/* Header — desktop only; on phones the segmented switcher shows the column + count */}
       <div className="hidden md:flex items-center gap-2 mb-3 px-1">
-        <span className={clsx('w-2 h-2 rounded-full shrink-0', meta.dot)} />
+        <StatusIcon status={status} />
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
-        <span className="text-xs text-gray-400 dark:text-gray-600 font-medium tabular-nums">{tasks.length}</span>
+        <BumpCount n={tasks.length} />
       </div>
 
       {/* Drop zone */}
@@ -156,7 +160,7 @@ export default function KanbanColumn({
                     ))}
                   </div>
                 )}
-                <p className="text-xs text-gray-300 dark:text-gray-600 mt-1.5">↵ Add · Esc Cancel</p>
+                <p className="text-xs text-gray-300 dark:text-gray-500 mt-1.5">↵ Add · Esc Cancel</p>
               </div>
             </div>
           </div>

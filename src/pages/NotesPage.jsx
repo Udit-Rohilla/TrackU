@@ -167,7 +167,7 @@ export default function NotesPage({ session }) {
   )
   const editorPane = n
     ? <NoteEditor key={n} noteId={n} listNote={openNote} actions={noteActions} showBack={!isDesktop} onBack={back} />
-    : <div className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-400">
+    : <div className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-500">
         <FileText size={28} strokeWidth={1.5} />
         <p className="text-meta">Select a note, or start a new one</p>
         {f !== 'trash' && <button onClick={() => newNote()} className="btn-primary">New note</button>}
@@ -266,7 +266,7 @@ function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, on
               onPick={() => onPick(fo.id)} onNewSub={() => onNewFolder(fo.id)} onEdit={() => onEdit(fo)} onDelete={() => onDelete(fo)} />
           ))}
           {tree.length === 0 && (
-            <p className="px-2.5 pt-1 text-meta text-gray-400">Group notes into folders like Work, Ideas or Journal. Folders can go inside folders.</p>
+            <p className="px-2.5 pt-1 text-meta text-gray-500">Group notes into folders like Work, Ideas or Journal. Folders can go inside folders.</p>
           )}
         </div>
       </nav>
@@ -286,8 +286,8 @@ function PaneRow({ active, onClick, icon, label, count, chevron, className, styl
       {icon}
       <span className="flex-1 truncate">{label}</span>
       {children}
-      {!!count && <span className="text-meta text-gray-400 tabular-nums">{count}</span>}
-      {chevron && <ChevronRight size={16} className="text-gray-300 dark:text-gray-600" />}
+      {!!count && <span className="text-meta text-gray-500 tabular-nums">{count}</span>}
+      {chevron && <ChevronRight size={16} className="text-gray-300 dark:text-gray-500" />}
     </div>
   )
 }
@@ -308,7 +308,7 @@ function FolderRow({ folder, active, row, large, count, expandable, open, onTogg
         icon={
           <>
             <button type="button" aria-label={open ? 'Collapse' : 'Expand'} onClick={e => { e.stopPropagation(); onToggle() }}
-              className={clsx('w-4 -ml-1 flex items-center justify-center text-gray-400', !expandable && 'invisible')}>
+              className={clsx('w-4 -ml-1 flex items-center justify-center text-gray-500', !expandable && 'invisible')}>
               <m.span animate={{ rotate: open ? 90 : 0 }} transition={spring.snappy} className="inline-flex"><ChevronRight size={12} /></m.span>
             </button>
             <span className="w-5 h-5 rounded-md flex items-center justify-center text-[13px] shrink-0" style={{ background: (folder.color || '#8B5CF6') + '22' }}>{folder.icon || '📁'}</span>
@@ -318,7 +318,7 @@ function FolderRow({ folder, active, row, large, count, expandable, open, onTogg
       >
         <button type="button" aria-label="Folder actions"
           onClick={e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenuAt({ x: r.left, y: r.bottom + 4 }) }}
-          className="w-6 h-6 rounded-md flex items-center justify-center text-gray-400 hover:bg-gray-900/5 dark:hover:bg-white/10 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100">
+          className="w-6 h-6 rounded-md flex items-center justify-center text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/10 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100">
           <Ellipsis size={14} />
         </button>
       </PaneRow>
@@ -357,17 +357,17 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
       </div>
       <div className="px-3 pb-2 shrink-0">
         <div className="flex items-center gap-2 px-2.5 h-9 rounded-xl bg-gray-900/[0.04] dark:bg-white/5">
-          <Search size={14} className="text-gray-400 shrink-0" />
+          <Search size={14} className="text-gray-500 shrink-0" />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search"
             className="flex-1 min-w-0 bg-transparent text-[16px] md:text-body text-gray-900 dark:text-white placeholder-gray-400 outline-none" />
-          {query && <button onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-400"><X size={14} /></button>}
+          {query && <button onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-500"><X size={14} /></button>}
         </div>
       </div>
-      {trash && <p className="px-4 pb-2 text-meta text-gray-400">Notes in Trash are deleted after {TRASH_DAYS} days.</p>}
+      {trash && <p className="px-4 pb-2 text-meta text-gray-500">Notes in Trash are deleted after {TRASH_DAYS} days.</p>}
       <div className="flex-1 overflow-y-auto px-2 pb-6">
-        {loading ? <p className="px-3 py-6 text-meta text-gray-400">Loading…</p>
+        {loading ? <p className="px-3 py-6 text-meta text-gray-500">Loading…</p>
           : notes.length === 0 ? (
-            <p className="px-3 py-10 text-center text-meta text-gray-400">{query ? 'No matches' : trash ? 'Trash is empty' : 'No notes here yet'}</p>
+            <p className="px-3 py-10 text-center text-meta text-gray-500">{query ? 'No matches' : trash ? 'Trash is empty' : 'No notes here yet'}</p>
           ) : (
             <ul className="space-y-0.5">
               <AnimatePresence initial={false}>
@@ -430,7 +430,7 @@ function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpe
           <p className="flex-1 truncate text-body font-medium text-gray-900 dark:text-white">{note.title || 'Untitled'}</p>
         </div>
         <p className="mt-0.5 text-meta text-gray-500 dark:text-gray-400 line-clamp-2">
-          <span className="text-gray-400 dark:text-gray-500 mr-1.5">{stamp}</span>{preview || 'No text'}
+          <span className="text-gray-500 dark:text-gray-400 mr-1.5">{stamp}</span>{preview || 'No text'}
         </p>
         {home && (
           <p className="mt-1 inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-md text-[11px] text-gray-500 dark:text-gray-400"

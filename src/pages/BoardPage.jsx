@@ -7,6 +7,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import clsx from 'clsx'
+import PageHeader from '../components/ui/PageHeader'
 import Popover from '../components/ui/Popover'
 import * as m from 'motion/react-m'
 import { animate } from 'motion'
@@ -23,15 +24,11 @@ import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 import { useTick } from '../hooks/useTick'
 import SortableTagStrip from '../components/board/SortableTagStrip'
 import ColumnTabs from '../components/board/ColumnTabs'
+import { useStatuses } from '../hooks/useStatuses'
+import { statusIdOf, statusPatch, legacyOf, isClosed } from '../lib/statuses'
 
-const COLUMNS = [
-  { id: 'not_started', label: 'Not Started' },
-  { id: 'in_progress', label: 'In Progress' },
-  { id: 'done',        label: 'Done' },
-]
-const COLUMN_IDS = new Set(COLUMNS.map(c => c.id))
 
-const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3 }
+const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 }
 const FILTER_OPTS = [
   { id: 'all',       label: 'All' },
   { id: 'urgent',    label: 'Urgent' },
@@ -70,7 +67,7 @@ export default function BoardPage({ session }) {
   const [filterKey, setFilterKey]       = useState(0)
   const [sortOpen, setSortOpen]         = useState(false)
   const [filterOpen, setFilterOpen]     = useState(false)
-  const [searchQuery, setSearchQuery]   = useState('')
+  const searchQuery = ''   // page search moved to ⌘K (header search button)
   const [activeTask, setActiveTask]     = useState(null)
   const [dropIndicator, setDropIndicator] = useState(null)
   // { colId, beforeId? } — line above beforeId; or { colId, atEnd } — line at bottom
@@ -83,6 +80,14 @@ export default function BoardPage({ session }) {
   const newTagInputRef = useRef(null)
   const pointerY       = useRef(null)   // live cursor Y during a drag
   const columnsRef     = useRef(null)   // phone column pager
+  // Statuses = columns (v2). colOf maps a task to its column; refs let the
+  // memoised collision detector see the current statuses.
+  const { statuses } = useStatuses(session.user.id)
+  const colOf = useCallback(t => statusIdOf(t, statuses), [statuses])
+  const colIdsRef = useRef(new Set())
+  const colOfRef  = useRef(colOf)
+  colOfRef.current = colOf
+  const firstOpenId = (statuses.find(st => st.type === 'unstarted') || statuses.find(st => !isClosed(st)) || statuses[0]).id
 
   const isTouchDevice = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
   const sensors = useSensors(
@@ -126,9 +131,9 @@ export default function BoardPage({ session }) {
       const t = tasks.find(t => t.id === taskId)
       if (t) setEditingTask(t)
     } else if (newTitle?.trim()) {
-      handleAddTask('not_started', newTitle.trim())
+      handleAddTask(firstOpenId, newTitle.trim())
     } else if (searchParams.get('add')) {
-      setAddingToColumn('not_started')
+      setAddingToColumn(firstOpenId)
     }
     setSearchParams({}, { replace: true })
   }, [loading, searchParams])
@@ -226,17 +231,16 @@ export default function BoardPage({ session }) {
     }
   }
 
-  async function handleAddTask(status, title, tagIds = []) {
-    // Include on_hold tasks when computing min position for the in_progress column
-    const colTasks = status === 'in_progress'
-      ? tasks.filter(t => t.status === 'in_progress' || t.status === 'on_hold')
-      : tasks.filter(t => t.status === status)
+  async function handleAddTask(statusId, title, tagIds = []) {
+    // statusId: a status (column) id; old callers may still pass a legacy key.
+    const st = statuses.find(x => x.id === statusId) || statuses.find(x => x.legacy === statusId) || statuses[0]
+    const colTasks = tasks.filter(t => colOf(t) === st.id)
     const minPos   = colTasks.length ? Math.min(...colTasks.map(t => t.position ?? 0)) : 0
     const position = minPos - 1000
-    const timerUpdate = status === 'in_progress' ? { timer_started_at: new Date().toISOString() } : {}
+    const timerUpdate = legacyOf(st) === 'in_progress' ? { timer_started_at: new Date().toISOString() } : {}
     const { data } = await withSessionRetry(() => supabase
       .from('tasks')
-      .insert({ user_id: session.user.id, title, status, position, ...timerUpdate })
+      .insert({ user_id: session.user.id, title, ...statusPatch(st), position, ...timerUpdate })
       .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
       .single())
     if (!data) { toast("Couldn't create the task — check your connection", { tone: 'error' }); return }
@@ -334,7 +338,7 @@ export default function BoardPage({ session }) {
       const q = searchQuery.toLowerCase()
       return t.title.toLowerCase().includes(q) ||
         t.tags?.some(tag => tag.name.toLowerCase().includes(q)) ||
-        t.notes?.toLowerCase().includes(q)
+        t.notes?.replace(/<[^>]+>/g, ' ').toLowerCase().includes(q)
     }
     return true
   })
@@ -342,15 +346,26 @@ export default function BoardPage({ session }) {
   // Re-evaluated every minute so cards leave the Done column once they're 7 days old.
   const doneCutoff = new Date(nowMinute - 168 * 60 * 60 * 1000)
 
-  const tasksByStatus = {
-    not_started: sortTaskList(filteredTasks.filter(t => t.status === 'not_started')),
-    in_progress: sortTaskList(filteredTasks.filter(t => t.status === 'in_progress' || t.status === 'on_hold')),
-    done:        sortTaskList(filteredTasks.filter(t =>
-      t.status === 'done' && doneAt(t) && new Date(doneAt(t)) >= doneCutoff
-    )),
-  }
+  // Open tasks per tag for the tag chips (shown on the chips, not dependent on the current tag).
+  const tagCounts = { all: 0 }
+  tasks.forEach(t => {
+    const st = statuses.find(x => x.id === colOf(t))
+    if (isClosed(st)) return
+    tagCounts.all++
+    t.tags?.forEach(tg => { tagCounts[tg.id] = (tagCounts[tg.id] || 0) + 1 })
+  })
 
-  const visibleCount = tasksByStatus.not_started.length + tasksByStatus.in_progress.length + tasksByStatus.done.length
+  // One column per status. Completed/canceled columns keep the last 7 days.
+  const tasksByStatus = Object.fromEntries(statuses.map(st => [st.id, sortTaskList(filteredTasks.filter(t =>
+    colOf(t) === st.id && (!isClosed(st) || (doneAt(t) && new Date(doneAt(t)) >= doneCutoff))))]))
+  // Empty statuses are hidden (they'd only take space) — except the one you're adding to,
+  // and the first open status when the whole board is empty.
+  // While dragging, every status is a drop target (so empty ones can be reached).
+  let columns = activeTask ? statuses : statuses.filter(st => tasksByStatus[st.id].length || st.id === addingToColumn)
+  if (!columns.length) columns = [statuses.find(st => !isClosed(st)) || statuses[0]]
+  colIdsRef.current = new Set(statuses.map(st => st.id))
+
+  const visibleCount = columns.reduce((n, st) => n + tasksByStatus[st.id].length, 0)
 
   // Prefer the card under the pointer; in a gap/padding, snap to the nearest card
   // in THAT column; only fall back to the column droppable when it's empty. This
@@ -361,16 +376,14 @@ export default function BoardPage({ session }) {
     const hits = pointerWithin(args)
     const pointerHits = hits.length ? hits : rectIntersection(args)
 
-    const taskHit = pointerHits.find(h => !COLUMN_IDS.has(h.id))
+    const taskHit = pointerHits.find(h => !colIdsRef.current.has(h.id))
     if (taskHit) return [taskHit]
 
-    const colHit = pointerHits.find(h => COLUMN_IDS.has(h.id))
+    const colHit = pointerHits.find(h => colIdsRef.current.has(h.id))
     if (colHit) {
       const inCol = new Set(
         tasksRef.current
-          .filter(t => colHit.id === 'in_progress'
-            ? (t.status === 'in_progress' || t.status === 'on_hold')
-            : t.status === colHit.id)
+          .filter(t => colOfRef.current(t) === colHit.id)
           .map(t => t.id)
       )
       const within = args.droppableContainers.filter(c => inCol.has(c.id))
@@ -409,12 +422,10 @@ export default function BoardPage({ session }) {
     // where the pointer is. Fall back to the card center if the pointer is unknown.
     const refY = pointerY.current ?? (activeRect ? activeRect.top + activeRect.height / 2 : null)
 
-    if (COLUMN_IDS.has(over.id)) {
+    if (colIdsRef.current.has(over.id)) {
       const colId = over.id
       const colTasks = tasks
-        .filter(t => (colId === 'in_progress'
-          ? (t.status === 'in_progress' || t.status === 'on_hold')
-          : t.status === colId) && t.id !== active.id)
+        .filter(t => colOf(t) === colId && t.id !== active.id)
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
 
       if (colTasks.length > 0 && refY !== null && overRect) {
@@ -428,7 +439,7 @@ export default function BoardPage({ session }) {
     const overTask = tasks.find(t => t.id === over.id)
     if (!overTask) return
 
-    const colId = overTask.status === 'on_hold' ? 'in_progress' : overTask.status
+    const colId = colOf(overTask)
     if (!overRect || refY === null) return
 
     const before = refY < (overRect.top + overRect.height / 2)
@@ -436,9 +447,7 @@ export default function BoardPage({ session }) {
       apply({ colId, beforeId: over.id })
     } else {
       const col = tasks
-        .filter(t => colId === 'in_progress'
-          ? (t.status === 'in_progress' || t.status === 'on_hold')
-          : t.status === colId)
+        .filter(t => colOf(t) === colId)
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       const next = col[col.findIndex(t => t.id === over.id) + 1]
       if (next && next.id !== active.id) {
@@ -458,19 +467,17 @@ export default function BoardPage({ session }) {
     const dragged = tasks.find(t => t.id === active.id)
     if (!dragged) return
 
-    const overIsColumn  = COLUMN_IDS.has(over.id)
-    const normStatus    = s => s === 'on_hold' ? 'in_progress' : s
-    const draggedColId  = normStatus(dragged.status)
-    const targetColId   = indicator?.colId ?? (overIsColumn
-      ? over.id
-      : normStatus(tasks.find(t => t.id === over.id)?.status ?? dragged.status))
+    const overIsColumn  = colIdsRef.current.has(over.id)
+    const draggedColId  = colOf(dragged)
+    const overTask      = tasks.find(t => t.id === over.id)
+    const targetColId   = indicator?.colId ?? (overIsColumn ? over.id : (overTask ? colOf(overTask) : draggedColId))
+    const target        = statuses.find(st => st.id === targetColId)
+    const targetLegacy  = legacyOf(target)
     const isCrossColumn = draggedColId !== targetColId
 
     // Tasks in a column sorted by position, excluding the dragged task
     const colTasksExcl = colId => tasks
-      .filter(t => (colId === 'in_progress'
-        ? (t.status === 'in_progress' || t.status === 'on_hold')
-        : t.status === colId) && t.id !== active.id)
+      .filter(t => colOf(t) === colId && t.id !== active.id)
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
 
     // Derive new position from indicator. Returns null when two neighbours are
@@ -514,14 +521,16 @@ export default function BoardPage({ session }) {
       }
 
       let optimistic = {
-        status: targetColId, position: newPosition,
+        ...statusPatch(target), position: newPosition,
         // completed_at is set by the DB trigger; mirror it so the card stays in
         // the Done column's 7-day window before the realtime echo arrives.
-        completed_at: targetColId === 'done' ? now.toISOString() : null,
+        completed_at: targetLegacy === 'done' ? now.toISOString() : null,
         timer_started_at: dragged.timer_started_at,
         time_spent_seconds: dragged.time_spent_seconds || 0,
       }
-      if (targetColId === 'in_progress') {
+      if (targetLegacy === 'in_progress' && dragged.timer_started_at) {
+        // Started → another Started status: the running timer carries on.
+      } else if (targetLegacy === 'in_progress') {
         optimistic.timer_started_at = now.toISOString()
         optimistic.isTimerActive    = true
         optimistic.timeLoggedMs     = (dragged.time_spent_seconds || 0) * 1000
@@ -546,9 +555,9 @@ export default function BoardPage({ session }) {
         return [...rest, updated]
       })
 
-      const dbUpdates = { status: targetColId, position: newPosition }
-      if (targetColId === 'in_progress') {
-        dbUpdates.timer_started_at = optimistic.timer_started_at
+      const dbUpdates = { ...statusPatch(target), position: newPosition }
+      if (targetLegacy === 'in_progress') {
+        if (!dragged.timer_started_at) dbUpdates.timer_started_at = optimistic.timer_started_at
       } else if (dragged.status === 'in_progress' && dragged.timer_started_at) {
         dbUpdates.timer_started_at   = null
         dbUpdates.time_spent_seconds = optimistic.time_spent_seconds
@@ -580,10 +589,7 @@ export default function BoardPage({ session }) {
       return
     }
     if (!isCrossColumn) {
-      const fullCol = [...(targetColId === 'in_progress'
-        ? tasks.filter(t => t.status === 'in_progress' || t.status === 'on_hold')
-        : tasks.filter(t => t.status === targetColId))
-      ].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      const fullCol = [...tasks.filter(t => colOf(t) === targetColId)].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
 
       const oldIdx = fullCol.findIndex(t => t.id === active.id)
       let newIdx   = fullCol.length - 1
@@ -603,9 +609,7 @@ export default function BoardPage({ session }) {
 
         // Apply positions immediately — no second setState needed
         setTasks(prev => [
-          ...(targetColId === 'in_progress'
-            ? prev.filter(t => t.status !== 'in_progress' && t.status !== 'on_hold')
-            : prev.filter(t => t.status !== targetColId)),
+          ...prev.filter(t => colOf(t) !== targetColId),
           ...withNewPos,
         ])
 
@@ -618,55 +622,30 @@ export default function BoardPage({ session }) {
   }
 
   if (loading) return (
-    <div className="flex items-center justify-center h-full text-sm text-gray-400">Loading…</div>
+    <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
   )
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
 
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 md:px-6 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
-        <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
-          <h1 className="text-title text-gray-900 dark:text-white">Board</h1>
-          <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium whitespace-nowrap tabular-nums">
-            {visibleCount} {visibleCount === 1 ? 'task' : 'tasks'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0">
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">⌕</span>
-            <input
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search…"
-              className={`pl-7 ${searchQuery ? 'pr-8' : 'pr-2.5'} py-1.5 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg outline-none focus:border-accent-400 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 w-[6.5rem] focus:w-36 transition-[width] md:w-36 md:focus:w-48`}
-            />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 text-xs" aria-label="Clear search">✕</button>
-            )}
-          </div>
-          <button
-            onClick={() => setAddingToColumn('not_started')}
-            className="btn-primary whitespace-nowrap"
-          ><span className="md:hidden">+ New</span><span className="hidden md:inline">+ New task</span></button>
-        </div>
-      </div>
+      <PageHeader title="Board" count={visibleCount} actionLabel="New task" onAction={() => setAddingToColumn(firstOpenId)} />
 
       {/* Tag strip + Sort/Filter buttons */}
       <div className="flex items-center border-b border-gray-100 dark:border-gray-800 shrink-0">
         {/* Tags — scrollable */}
-        <div className="flex items-center flex-1 overflow-x-auto min-w-0" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-          <div className="flex items-center px-6 min-w-max">
+        <div className="flex items-center flex-1 overflow-x-auto min-w-0" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none',
+          // Soft fade at the edge so it reads as "more →", not cut off.
+          maskImage: 'linear-gradient(to right, #000 calc(100% - 28px), transparent)', WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 28px), transparent)' }}>
+          <div className="flex items-center gap-1.5 px-4 md:px-6 py-2 min-w-max">
             {/* All button — not sortable */}
             <button
               onClick={() => handleFilterChange('all')}
               className={clsx(
-                'px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 -mb-px transition-all duration-200',
-                activeFilter === 'all'
-                  ? 'border-accent-600 text-accent-600 dark:text-accent-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200',
+                'shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-meta font-medium whitespace-nowrap transition-colors duration-150',
+                activeFilter === 'all' ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white' : 'bg-white dark:bg-white/5 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20',
               )}
-            >All</button>
+            >All<span className={clsx('tabular-nums text-[11px]', activeFilter === 'all' ? 'opacity-70' : 'text-gray-500')}>{tagCounts.all}</span></button>
 
             {/* Sortable tags */}
             <SortableTagStrip
@@ -674,6 +653,7 @@ export default function BoardPage({ session }) {
               activeFilter={activeFilter}
               onFilterChange={handleFilterChange}
               onTagsReorder={handleTagsReorder}
+              counts={tagCounts}
               newTag={newTag}
               setNewTag={setNewTag}
               onCreateTag={handleCreateTag}
@@ -764,8 +744,8 @@ export default function BoardPage({ session }) {
       {/* Phone: which column you're on, tap to jump */}
       <ColumnTabs
         key={'tabs' + filterKey}
-        columns={COLUMNS}
-        counts={{ not_started: tasksByStatus.not_started.length, in_progress: tasksByStatus.in_progress.length, done: tasksByStatus.done.length }}
+        columns={columns.map(st => ({ id: st.id, label: st.name }))}
+        counts={Object.fromEntries(columns.map(st => [st.id, tasksByStatus[st.id].length]))}
         scrollerRef={columnsRef}
       />
       {/* Kanban columns */}
@@ -783,17 +763,18 @@ export default function BoardPage({ session }) {
         <div
           key={filterKey}
           ref={columnsRef}
-          className="flex flex-1 overflow-x-auto animate-fade-up snap-x snap-mandatory md:snap-none md:gap-5 md:px-6 md:py-5"
+          className="flex flex-1 overflow-x-auto animate-fade-up snap-x snap-mandatory md:snap-none md:gap-3 md:px-6 md:py-5"
           style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
         >
-          {COLUMNS.map(col => (
+          {columns.map(col => (
             <div
               key={col.id}
-              className="basis-full shrink-0 grow-0 min-w-0 snap-start snap-always overflow-y-auto px-4 py-4 h-full md:basis-0 md:grow md:min-w-0 md:h-auto md:snap-align-none md:overflow-visible md:p-0"
+              className={`basis-full shrink-0 grow-0 min-w-0 snap-start snap-always overflow-y-auto px-4 py-4 h-full md:basis-[340px] md:w-[340px] md:h-auto md:snap-align-none md:overflow-visible md:p-0`}
             >
               <KanbanColumn
                 id={col.id}
-                label={col.label}
+                label={col.name}
+                status={col}
                 tasks={tasksByStatus[col.id]}
                 onAddTask={handleAddTask}
                 onCardClick={setEditingTask}

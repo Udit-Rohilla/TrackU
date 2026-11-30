@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Board concepts</title>
+<!-- Prototype only: fonts from CDNs. The app self-hosts its fonts. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.2.7/index.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  body { background: #e9e9ec; font-family: system-ui; padding: 24px; }
+  .row { display: flex; gap: 24px; align-items: flex-start; }
+  .desk { width: 1180px; height: 760px; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); display: flex; }
+  .phone { width: 390px; height: 844px; border-radius: 44px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.4); position: relative; display: flex; flex-direction: column; }
+  .label { font: 600 13px/1.4 system-ui; color: #555; margin: 0 0 10px 4px; letter-spacing: .02em }
+  .hide { display: none !important }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer }
+
+  /* ───────────── A · LEDGER ─ Geist, ink, dense rows, colour only where it means something ───────────── */
+  .A { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#ffffff; --side:#f6f6f8; --acc:#6d28d9; font-family: 'Geist Variable'; color: var(--ink); background: var(--bg); }
+  .A .side { width: 216px; background: var(--side); border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+  .A .brand { font-weight: 650; letter-spacing: -.02em; font-size: 15px; padding: 4px 8px 14px; display: flex; gap: 8px; align-items: center }
+  .A .mark { width: 18px; height: 18px; border-radius: 5px; background: var(--ink); position: relative }
+  .A .mark::after { content: ''; position: absolute; inset: 5px 4px 6px 5px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(40deg) }
+  .A .nav { padding: 6px 8px; border-radius: 6px; color: var(--ink2); display: flex; justify-content: space-between }
+  .A .nav.on { background: #fff; color: var(--ink); box-shadow: 0 0 0 1px var(--line); font-weight: 550 }
+  .A .nav small { color: var(--mute); font-variant-numeric: tabular-nums }
+  .A .main { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+  .A .top { height: 52px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; padding: 0 20px; font-size: 13px }
+  .A .top h1 { font-size: 15px; font-weight: 600; letter-spacing: -.01em }
+  .A .chip { padding: 3px 8px; border-radius: 6px; color: var(--ink2) } .A .chip.on { background: var(--side); color: var(--ink); font-weight: 550 }
+  .A .kbd { margin-left: auto; color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px }
+  .A .lanes { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); min-height: 0 }
+  .A .lane { border-right: 1px solid var(--line); overflow: hidden } .A .lane:last-child { border: 0 }
+  .A .lh { display: flex; align-items: center; gap: 8px; padding: 14px 20px 8px; font-size: 12px; font-weight: 600; color: var(--ink2) }
+  .A .lh b { font-weight: 500; color: var(--mute); font-variant-numeric: tabular-nums }
+  .A .ring { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--mute) } .A .ring.half { background: conic-gradient(var(--acc) 0 50%, transparent 0) } .A .ring.full { background: var(--acc); border-color: var(--acc) }
+  .A .t { display: grid; grid-template-columns: 16px 1fr auto; gap: 10px; align-items: start; padding: 9px 20px; border-top: 1px solid transparent; font-size: 13.5px; line-height: 1.35 }
+  .A .t:hover { background: #fafafb }
+  .A .cb { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid #c4c4cc; margin-top: 1px }
+  .A .t .meta { display: flex; gap: 8px; margin-top: 3px; font-size: 12px; color: var(--mute) }
+  .A .tag::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 2px; margin-right: 5px; background: var(--c) }
+  .A .due { font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap }
+  .A .due.warm { color: #b45309 } .A .due.hot { color: #dc2626; font-weight: 550 }
+  .A .p3 { border-left: 2px solid #dc2626; padding-left: 18px } /* priority = a hairline, not a pill */
+  .A .done .ti { color: var(--mute) } /* approved: no strikethrough on done */
+  .A .done .cb { background: var(--acc); border-color: var(--acc) }
+  .A .add { padding: 9px 20px 9px 46px; color: var(--mute); font-size: 13px }
+  /* phone */
+  .A.phone .sb { height: 54px } .A.phone header { padding: 6px 18px 10px; }
+  .A.phone h1 { font-size: 30px; font-weight: 650; letter-spacing: -.035em }
+  .A.phone .seg { display: flex; gap: 18px; font-size: 14px; padding: 4px 18px 10px; border-bottom: 1px solid var(--line); color: var(--mute) }
+  .A.phone .seg .on { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--ink); padding-bottom: 8px }
+  .A.phone .t { padding: 12px 18px; font-size: 15.5px; grid-template-columns: 20px 1fr auto } .A.phone .cb { width: 19px; height: 19px }
+  .A.phone .list { flex: 1; overflow: hidden }
+  .A.phone nav { height: 84px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; padding-top: 10px; font-size: 10.5px; color: var(--mute); text-align: center; background: rgba(255,255,255,.92) }
+  .A.phone nav .on { color: var(--ink); font-weight: 600 }
+  .A.phone nav i { display: block; width: 22px; height: 22px; margin: 0 auto 4px; border-radius: 6px; border: 1.6px solid currentColor }
+  .A.phone .plus { width: 46px; height: 46px; margin: -2px auto 0; border-radius: 14px; background: var(--ink); color: #fff; font-size: 26px; line-height: 44px }
+
+  /* ───────────── B · PAPER ─ Inter + Instrument Serif, warm paper, calm cards, Things-like ───────────── */
+  .B { --ink:#1d1b18; --ink2:#4a463f; --mute:#75705f; --line:#ebe6dc; --bg:#faf8f4; --card:#ffffff; --acc:#7c3aed; font-family: 'Inter'; color: var(--ink); background: var(--bg); }
+  .B .side { width: 230px; padding: 22px 16px; display: flex; flex-direction: column; gap: 4px; font-size: 14px }
+  .B .brand { font-family: 'Instrument Serif'; font-size: 28px; padding: 0 10px 18px; letter-spacing: -.01em }
+  .B .nav { padding: 8px 10px; border-radius: 10px; color: var(--ink2); display: flex; justify-content: space-between }
+  .B .nav.on { background: #f0ebe1; color: var(--ink); font-weight: 600 } .B .nav small { color: var(--mute) }
+  .B .main { flex: 1; padding: 26px 30px; display: flex; flex-direction: column; min-width: 0; background: var(--bg) }
+  .B .top { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px }
+  .B .top h1 { font-family: 'Instrument Serif'; font-weight: 400; font-size: 44px; letter-spacing: -.01em; line-height: 1 }
+  .B .top .sub { color: var(--mute); font-size: 14px } .B .kbd { margin-left: auto; background: var(--ink); color: #fff; padding: 9px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 500 }
+  .B .chips { display: flex; gap: 6px; margin-bottom: 18px; font-size: 13px } .B .chip { padding: 5px 12px; border-radius: 99px; background: #f0ebe1; color: var(--ink2) } .B .chip.on { background: var(--ink); color: #fff }
+  .B .lanes { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; min-height: 0 }
+  .B .lane { overflow: hidden }
+  .B .lh { font-family: 'Instrument Serif'; font-size: 22px; margin: 0 4px 10px; display: flex; gap: 8px; align-items: baseline } .B .lh b { font-family: Inter; font-size: 13px; font-weight: 500; color: var(--mute) } .B .ring { display: none }
+  .B .t { background: var(--card); border-radius: 14px; padding: 13px 14px; margin-bottom: 8px; display: grid; grid-template-columns: 20px 1fr; gap: 10px; box-shadow: 0 1px 0 var(--line), 0 6px 14px -10px rgba(60,40,10,.18); font-size: 14px; line-height: 1.4 }
+  .B .cb { width: 18px; height: 18px; border-radius: 6px; border: 1.6px solid #c9c1b0; margin-top: 1px }
+  .B .t .meta { display: flex; gap: 10px; margin-top: 6px; font-size: 12.5px; color: var(--mute) } .B .tag { color: var(--ink2) }
+  .B .due { grid-column: 2; font-size: 12.5px; color: var(--mute); margin-top: -2px } .B .due.warm { color: #a16207 } .B .due.hot { color: #c2410c }
+  .B .p3 .ti::after { content: ' ★'; color: #e0a106; font-size: 12px }
+  .B .done { opacity: .6 } .B .done .cb { background: var(--acc); border-color: var(--acc) } .B .done .ti { text-decoration: line-through }
+  .B .add { padding: 10px 14px; color: var(--mute); font-size: 13.5px; border: 1.5px dashed var(--line); border-radius: 14px; text-align: center }
+  .B.phone .sb { height: 54px } .B.phone header { padding: 8px 22px 6px }
+  .B.phone h1 { font-family: 'Instrument Serif'; font-weight: 400; font-size: 46px; line-height: 1 } .B.phone .sub { color: var(--mute); font-size: 14px; margin-top: 4px }
+  .B.phone .seg { display: flex; gap: 6px; padding: 14px 22px 12px; font-size: 13.5px } .B.phone .seg span { padding: 6px 12px; border-radius: 99px; background: #f0ebe1 } .B.phone .seg .on { background: var(--ink); color: #fff }
+  .B.phone .list { flex: 1; overflow: hidden; padding: 0 16px } .B.phone .t { font-size: 15.5px; padding: 14px 16px }
+  .B.phone nav { position: absolute; left: 16px; right: 16px; bottom: 26px; height: 62px; border-radius: 22px; background: rgba(255,255,255,.9); box-shadow: 0 10px 30px -10px rgba(60,40,10,.3); display: grid; grid-template-columns: repeat(4, 1fr) 70px; align-items: center; text-align: center; font-size: 10.5px; color: var(--mute) }
+  .B.phone nav .on { color: var(--ink); font-weight: 600 } .B.phone nav i { display: block; width: 22px; height: 22px; margin: 0 auto 3px; border-radius: 7px; border: 1.6px solid currentColor }
+  .B.phone .plus { width: 50px; height: 50px; border-radius: 18px; background: var(--acc); color: #fff; font-size: 28px; line-height: 48px; margin: 0 auto }
+
+  /* ───────────── C · SIGNAL ─ dark-first, Geist + Geist Mono numerals, deadline warmth is the identity ───────────── */
+  .C { --ink:#f4f4f6; --ink2:#c9c9d1; --mute:#8b8b98; --line:#1f1f27; --bg:#0c0c11; --raise:#14141b; --acc:#a78bfa; font-family: 'Geist Variable'; color: var(--ink); background: var(--bg); }
+  .C .side { width: 210px; border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px }
+  .C .brand { font-weight: 650; font-size: 15px; padding: 2px 8px 16px; letter-spacing: -.02em; display: flex; gap: 8px; align-items: center }
+  .C .mark { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#a78bfa, #f59e0b, #a78bfa) }
+  .C .nav { padding: 6px 8px; border-radius: 7px; color: var(--ink2); display: flex; justify-content: space-between } .C .nav.on { background: var(--raise); color: #fff }
+  .C .nav small { font-family: 'Geist Mono Variable'; color: var(--mute); font-size: 11.5px }
+  .C .main { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+  .C .top { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 22px; font-size: 13px; border-bottom: 1px solid var(--line) }
+  .C .top h1 { font-size: 15px; font-weight: 600 } .C .chip { padding: 4px 9px; border-radius: 7px; color: var(--mute) } .C .chip.on { color: #fff; background: var(--raise) }
+  .C .kbd { margin-left: auto; font-family: 'Geist Mono Variable'; font-size: 11.5px; color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px }
+  .C .lanes { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 16px 22px; min-height: 0 }
+  .C .lane { overflow: hidden }
+  .C .lh { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 600; color: var(--ink2); margin-bottom: 10px }
+  .C .lh b { font-family: 'Geist Mono Variable'; font-weight: 500; color: var(--mute) }
+  .C .ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #3a3a46 } .C .ring.half { border-color: var(--acc); border-right-color: #3a3a46; border-bottom-color: #3a3a46 } .C .ring.full { border-color: #34d399 }
+  .C .t { background: var(--raise); border-radius: 10px; padding: 11px 12px 11px 14px; margin-bottom: 8px; position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 13.5px; line-height: 1.38; overflow: hidden }
+  .C .t::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--heat, #2c2c38) } /* deadline warmth: violet → amber → red */
+  .C .t .meta { display: flex; gap: 8px; margin-top: 5px; font-size: 12px; color: var(--mute) } .C .tag::before { content: '#'; color: var(--c) }
+  .C .cb { display: none } .C .due { font-family: 'Geist Mono Variable'; font-size: 11.5px; color: var(--mute); white-space: nowrap }
+  .C .due.warm { color: #fbbf24 } .C .due.hot { color: #f87171 }
+  .C .done .ti { color: var(--mute) } .C .done { --heat: #34d39955 }
+  .C .add { padding: 9px 12px; color: var(--mute); font-size: 13px }
+  .C.phone .sb { height: 54px } .C.phone header { padding: 4px 18px 8px; display: flex; align-items: end; justify-content: space-between }
+  .C.phone h1 { font-size: 28px; font-weight: 650; letter-spacing: -.03em } .C.phone .sub { font-family: 'Geist Mono Variable'; font-size: 12px; color: var(--mute) }
+  .C.phone .seg { display: flex; margin: 6px 18px 12px; background: var(--raise); border-radius: 10px; padding: 3px; font-size: 13px; color: var(--mute) } .C.phone .seg span { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px } .C.phone .seg .on { background: #262631; color: #fff; font-weight: 550 }
+  .C.phone .list { flex: 1; overflow: hidden; padding: 0 14px } .C.phone .t { font-size: 15px; padding: 13px 14px 13px 16px }
+  .C.phone nav { height: 84px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); padding-top: 10px; font-size: 10.5px; color: var(--mute); text-align: center }
+  .C.phone nav .on { color: #fff } .C.phone nav i { display: block; width: 22px; height: 22px; margin: 0 auto 4px; border-radius: 50%; border: 1.6px solid currentColor }
+  .C.phone .plus { width: 48px; height: 48px; margin: -4px auto 0; border-radius: 50%; background: linear-gradient(135deg, #a78bfa, #f59e0b); color: #0c0c11; font-size: 26px; line-height: 46px; font-weight: 600 }
+
+
+  /* ───────────── D · RECOMMENDED ─ Ledger density + Signal's deadline warmth (light) / E = same in dark ───────────── */
+  .D .t, .E .t { position: relative }
+  .D .t::before, .E .t::before { content: ''; position: absolute; left: 6px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--heat, transparent) }
+  .D .p3, .E .p3 { border-left: 0; padding-left: 20px }
+  .D.phone .p3, .E.phone .p3 { padding-left: 18px }
+  .D .mark, .E .mark { background: conic-gradient(from 200deg, #7c3aed, #f59e0b, #7c3aed); border-radius: 50% }
+  .D .mark::after, .E .mark::after { inset: 5px 5px 6px 6px }
+  .D.phone .plus, .E.phone .plus { background: linear-gradient(135deg, #7c3aed, #f59e0b); border-radius: 50% }
+  .D .due.warm, .E .due.warm { color: #b45309 } .D .due.hot, .E .due.hot { color: #dc2626 }
+  .E { --ink:#f4f4f6; --ink2:#c9c9d1; --mute:#8b8b98; --line:#1f1f27; --bg:#0c0c11; --side:#101016; --acc:#a78bfa; color: var(--ink); background: var(--bg) }
+  .E .nav.on { background: #191920; box-shadow: 0 0 0 1px var(--line) } .E .chip.on { background: #191920 } .E .t:hover { background: #121218 }
+  .E .cb { border-color: #4a4a57 } .E .mark::after { border-color: #0c0c11 } .E .kbd { border-color: var(--line) }
+  .E .due.warm { color: #fbbf24 } .E .due.hot { color: #f87171 } .E.phone nav { background: rgba(12,12,17,.92) } .E.phone nav .on { color: #fff }
+  .E.phone .seg .on { box-shadow: 0 2px 0 #fff; color: #fff }
+
+  /* font comparison strip */
+  .fonts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; background: #fff; padding: 20px; border-radius: 14px; width: 1594px }
+  .fonts div { font-size: 15px; line-height: 1.45; color: #18181b } .fonts h3 { font: 600 11px system-ui; color: #71717a; letter-spacing: .06em; margin-bottom: 6px }
+  .fonts p.big { font-size: 26px; letter-spacing: -.02em; margin-bottom: 4px }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const TAGS = { Work: '#059669', TrackU: '#7c3aed', Personal: '#2563eb' }
+const COLS = [
+  { id: 'todo', label: 'Not started', ring: '', tasks: [
+    { t: 'Functionality of comments on tasks', tag: 'Work', due: 'Overdue · 3d', heat: 'hot', p: 3 },
+    { t: 'Store each task’s activity and let subtasks become tasks', tag: 'TrackU', due: 'Thu', heat: 'warm' },
+    { t: 'Deletion disclaimer and a 30-day archive', tag: 'Personal' },
+    { t: 'Multiple tabs', tag: 'TrackU' },
+    { t: 'Groceries', tag: 'Work', due: 'Tomorrow', heat: 'warm', p: 3 },
+    { t: 'Pay rent', tag: 'Work', due: 'Dec 5' },
+  ] },
+  { id: 'doing', label: 'In progress', ring: 'half', tasks: [
+    { t: 'Let users set reminder time and frequency', tag: 'Work', due: 'Today', heat: 'hot', p: 3 },
+    { t: 'Book flights to Goa', tag: 'TrackU' },
+  ] },
+  { id: 'done', label: 'Done', ring: 'full', tasks: [
+    { t: 'Call bank about card', tag: 'Personal', done: true },
+    { t: 'Review PR #42', tag: 'Personal', done: true },
+  ] },
+]
+const HEAT = { hot: 'linear-gradient(#f87171,#f59e0b)', warm: 'linear-gradient(#f59e0b,#a78bfa)' }
+const task = x => `<div class="t ${x.done ? 'done' : ''} ${x.p === 3 ? 'p3' : ''}" style="--c:${TAGS[x.tag]};${x.heat ? `--heat:${HEAT[x.heat]}` : ''}">
+  <span class="cb"></span><div><div class="ti">${x.t}</div><div class="meta"><span class="tag">${x.tag}</span></div></div>
+  ${x.due ? `<span class="due ${x.heat || ''}">${x.due}</span>` : '<span></span>'}</div>`
+const side0 = c => `<aside class="side"><div class="brand"><span class="mark"></span>TrackU</div>
+  ${[['Today', 3], ['Board', 10], ['Calendar', ''], ['Notes', 2], ['Routines', 1]].map(([n, k]) => `<div class="nav ${n === 'Board' ? 'on' : ''}"><span>${n}</span><small>${k}</small></div>`).join('')}</aside>`
+const cls = c => (c === 'D' || c === 'E') ? `A ${c}` : c
+const side = c => side0(c)
+const desk = c => `<div class="desk ${cls(c)}">${side(c)}<section class="main">
+  <div class="top"><h1>Board</h1>${c === 'B' ? '<span class="sub">10 open · 2 due today</span>' : ''}
+  ${c !== 'B' ? ['All', 'Work', 'TrackU', 'Personal'].map((t, i) => `<span class="chip ${i ? '' : 'on'}">${t}</span>`).join('') : ''}
+  <span class="kbd">${c === 'B' ? '+ New task' : c === 'C' ? '⌘K  New task' : 'C  New task'}</span></div>
+  ${c === 'B' ? `<div class="chips">${['All', 'Work', 'TrackU', 'Personal'].map((t, i) => `<span class="chip ${i ? '' : 'on'}">${t}</span>`).join('')}</div>` : ''}
+  <div class="lanes">${COLS.map(col => `<div class="lane"><div class="lh"><span class="ring ${col.ring}"></span>${col.label}<b>${col.tasks.length}</b></div>
+  ${col.tasks.map(task).join('')}<div class="add">+ Add task</div></div>`).join('')}</div></section></div>`
+const phone = c => `<div class="phone ${cls(c)}"><div class="sb"></div>
+  <header><div><h1>Board</h1>${!['A','D','E'].includes(c) ? `<div class="sub">${c === 'C' ? '10 OPEN · 2 DUE' : 'Ten open, two due today'}</div>` : ''}</div></header>
+  <div class="seg">${COLS.map((col, i) => `<span class="${i ? '' : 'on'}">${col.label}${['A','D','E'].includes(c) ? ` ${col.tasks.length}` : ''}</span>`).join('')}</div>
+  <div class="list">${COLS[0].tasks.concat(COLS[1].tasks.slice(0, 1)).map(task).join('')}</div>
+  <nav>${c === 'B' ? ['Today', 'Board', 'Calendar', 'More'].map((n, i) => `<div class="${i === 1 ? 'on' : ''}"><i></i>${n}</div>`).join('') + '<div><div class="plus">+</div></div>'
+    : ['Today', 'Board', '+', 'Calendar', 'More'].map((n, i) => n === '+' ? '<div><div class="plus">+</div></div>' : `<div class="${i === 1 ? 'on' : ''}"><i></i>${n}</div>`).join('')}</nav></div>`
+const NAMES = { D: 'Recommended · Ledger + deadline warmth (light)', E: 'Recommended · Ledger + deadline warmth (dark)', A: 'A · Ledger — Geist · ink · dense rows, colour only for meaning', B: 'B · Paper — Inter + Instrument Serif · warm, calm cards', C: 'C · Signal — dark-first · Geist + Geist Mono · deadline warmth' }
+const q = new URLSearchParams(location.search)
+const only = q.get('c'), view = q.get('v')
+let html = ''
+if (q.get('fonts') !== null) {
+  html = `<div class="fonts">${[['Geist Variable', 'Geist'], ['Inter', 'Inter'], ['Instrument Serif', 'Instrument Serif (display)'], ['Geist Mono Variable', 'Geist Mono (numerals)']].map(([f, n]) =>
+    `<div style="font-family:'${f}'"><h3>${n.toUpperCase()}</h3><p class="big">Let users set reminders</p><p>Overdue · 3d — Book flights to Goa · 10 open, 2 due today · 0123456789</p></div>`).join('')}</div>`
+} else {
+  for (const c of only ? [only] : ['A', 'B', 'C']) html += `<p class="label">${NAMES[c]}</p><div class="row" style="margin-bottom:32px">${view === 'phone' ? '' : desk(c)}${view === 'desk' ? '' : phone(c)}</div>`
+}
+document.getElementById('app').innerHTML = html
+</script>
+</body>
+</html>
