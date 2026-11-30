@@ -22,7 +22,7 @@ export default function StatusManager({ uid, taskCount }) {
     <div>
         <div>
           <div>
-            <p className="text-meta text-gray-500 dark:text-gray-400">Name them anything. The type tells TrackU what a status means: <b className="font-medium text-gray-700 dark:text-gray-200">Started</b> runs the timer, <b className="font-medium text-gray-700 dark:text-gray-200">Completed</b> counts as done and stops reminders, <b className="font-medium text-gray-700 dark:text-gray-200">Canceled</b> closes it without counting. Empty statuses are hidden on the Board.</p>
+            <p className="text-meta text-gray-500 dark:text-gray-400">Name them anything. The type tells TrackU what a status means: <b className="font-medium text-gray-700 dark:text-gray-200">Started</b> runs the timer, <b className="font-medium text-gray-700 dark:text-gray-200">Completed</b> counts as done and stops reminders, <b className="font-medium text-gray-700 dark:text-gray-200">Canceled</b> closes it without counting. Not started, In progress and Done always show on the Board; other statuses appear when they have tasks.</p>
           </div>
         </div>
         {fallback && <p className="mt-3 text-meta text-amber-600 dark:text-amber-400">Run migrations/2026-11-30-tasks-v2.sql in Supabase to edit statuses.</p>}

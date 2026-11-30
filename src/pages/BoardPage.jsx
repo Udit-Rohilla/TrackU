@@ -363,7 +363,9 @@ export default function BoardPage({ session }) {
     colOf(t) === st.id && (!isClosed(st) || (doneAt(t) && new Date(doneAt(t)) >= doneCutoff))))]))
   // Empty statuses are hidden (they'd only take space) — except the one you're adding to,
   // and the first open status when the whole board is empty.
-  let columns = statuses.filter(st => tasksByStatus[st.id].length || st.id === addingToColumn)
+  // The three core columns always show (even empty); other statuses only when they have tasks.
+  const ALWAYS = ['not_started', 'in_progress', 'done']
+  let columns = statuses.filter(st => ALWAYS.includes(st.legacy) || tasksByStatus[st.id].length || st.id === addingToColumn)
   if (!columns.length) columns = [statuses.find(st => !isClosed(st)) || statuses[0]]
   colIdsRef.current = new Set(statuses.map(st => st.id))
   // While dragging, hidden (empty) statuses become drop targets in a floating bar at the
