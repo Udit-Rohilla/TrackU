@@ -8,6 +8,7 @@ import { applyTheme } from '../lib/appearance'
 import PasswordForm from '../components/settings/PasswordForm'
 import StatusSettings from '../components/settings/StatusSettings'
 import { useDialog } from '../components/ui/dialogContext'
+import { isReduced, setReduced } from '../lib/reduceMotion'
 
 // Settings (Ledger): one centred column of grouped rows — label + description on
 // the left, the control on the right. Jump chips scroll to each section and light
@@ -55,6 +56,7 @@ export default function SettingsPage({ session }) {
   const [loading, setLoading] = useState(true)
   const [theme, setThemeState] = useState(localStorage.getItem('theme') || 'system')
   const [defaultFilter, setDefaultFilter] = useState(localStorage.getItem('tracku_board_default') || 'all')
+  const [reduce, setReduce] = useState(isReduced)
   const [weekStart, setWeekStart] = useState(localStorage.getItem('tracku_week_start') === '1' ? '1' : '0')
   const [tags, setTags] = useState([])
   const [names, setNames] = useState({})
@@ -113,7 +115,7 @@ export default function SettingsPage({ session }) {
   }
   function jump(id) {
     const sc = scrollRef.current, el = sc?.querySelector(`#settings-${id}`)
-    if (el) sc.scrollTo({ top: el.offsetTop - 64, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    if (el) sc.scrollTo({ top: el.offsetTop - 64, behavior: isReduced() ? 'auto' : 'smooth' })
   }
 
   async function changeTheme(t) {
@@ -122,6 +124,7 @@ export default function SettingsPage({ session }) {
     if (error) toast("Theme changed here, but couldn't sync it to your other devices", { tone: 'error' })
   }
   function changeDefault(id) { setDefaultFilter(id); localStorage.setItem('tracku_board_default', id) }
+  function changeReduce(v) { setReduce(v === 'on'); setReduced(v === 'on') }
   function changeWeekStart(v) { setWeekStart(v); localStorage.setItem('tracku_week_start', v); window.dispatchEvent(new Event('tracku:weekstart')) }
 
   async function updateTag(tag, patch) {
@@ -210,6 +213,9 @@ export default function SettingsPage({ session }) {
               </Row>
               <Row title="Week starts on" desc="Calendar weeks and months.">
                 <Seg value={weekStart} onChange={changeWeekStart} options={[['0', 'Sun'], ['1', 'Mon']]} />
+              </Row>
+              <Row title="Reduce motion" desc="Swap slides and bounces for quick fades. TrackU ignores your phone's setting.">
+                <Seg value={reduce ? 'on' : 'off'} onChange={changeReduce} options={[['off', 'Off'], ['on', 'On']]} />
               </Row>
             </Group>
           </section>

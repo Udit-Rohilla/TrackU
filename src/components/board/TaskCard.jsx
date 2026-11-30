@@ -13,6 +13,7 @@ import { useStatuses } from '../../hooks/useStatuses'
 import { statusIdOf } from '../../lib/statuses'
 import { StatusIcon, PriorityIcon, PickerMenu } from './StatusMenu'
 import { statusItems, priorityItems, PRIORITIES } from './statusItems'
+import { isReduced } from '../../lib/reduceMotion'
 
 
 function getUrgency(task, now) {
@@ -177,7 +178,7 @@ function TaskCard({ task, onCardClick, onHold }) {
         toast('Completed', { action: { label: 'Undo', onClick: () => actions.setStatus({ ...live.current, status_id: st.id, status: 'done', timer_started_at: null }, from) } })
       }
     }
-    if (st.type !== 'completed' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return go()
+    if (st.type !== 'completed' || isReduced()) return go()
     setCompleting(st)
     timer.current = setTimeout(go, 420)
   }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { animate } from 'motion'
 import { spring } from '../lib/motion'
+import { isReduced } from '../lib/reduceMotion'
 
 // iOS-style sheet physics shared by the task window and the phone bottom sheets.
 //
@@ -21,7 +22,7 @@ export function useSheet({ panelRef, backdropRef, scrollRef, onClose, beforeClos
   const closing = useRef(false)
   const enterAnim = useRef(null)
 
-  const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduced = () => isReduced()
   const isPhone = () => !window.matchMedia?.('(min-width: 768px)').matches
 
   // Enter — before paint, so the sheet never flashes in its final spot first.

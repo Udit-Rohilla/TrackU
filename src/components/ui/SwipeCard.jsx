@@ -4,6 +4,7 @@ import { AnimatePresence, useMotionValue } from 'motion/react'
 import * as m from 'motion/react-m'
 import { animate } from 'motion'
 import { spring, popover } from '../../lib/motion'
+import { isReduced } from '../../lib/reduceMotion'
 
 // iOS-style row gestures for a card (phones), plus the same menu on right-click:
 //  • swipe right → primary action (e.g. Done). Follows the finger 1:1, rubber-bands
@@ -20,7 +21,7 @@ const LOCK = 8
 const HOLD_MS = 450
 const COMMIT_R = 96      // swipe-right commit distance
 const REVEAL = 84        // width of the Delete button
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reduced = () => isReduced()
 const springTo = (mv, to, velocity = 0) => animate(mv, to, reduced()
   ? { duration: 0.12 }
   : { type: 'spring', visualDuration: 0.35, bounce: to === 0 ? 0.18 : 0.1, velocity })

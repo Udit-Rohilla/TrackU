@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Motion demo</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+:root { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --hover:#f2f2f5; --acc:#9333ea; --accbg:#f3e8ff; --pill:#111; --pillt:#fff;
+  --dur-fast:120ms; --dur-base:200ms; --dur-slow:320ms; --ease-out:cubic-bezier(.2,.8,.2,1); --ease-in:cubic-bezier(.4,0,1,1); --spring:cubic-bezier(.32,1.25,.5,1) }
+.dark { --ink:#f4f4f5; --ink2:#d4d4d8; --mute:#91919b; --line:#27272a; --bg:#09090b; --soft:#111113; --hover:#1f1f23; --acc:#c084fc; --accbg:rgba(168,85,247,.16); --pill:#fff; --pillt:#111 }
+.rm { --dur-base:120ms; --dur-slow:120ms }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e4e4e7; padding: 20px; -webkit-font-smoothing: antialiased }
+button, input { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.55 system-ui; color: #555; margin: 0 0 12px 2px; max-width: 1200px }
+.bar { margin-bottom: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap } .bar button, .bar label { font: 600 12px system-ui; padding: 7px 11px; border-radius: 8px; background: #fff; border: 1px solid #ccc; display: inline-flex; gap: 6px; align-items: center; cursor: pointer } .bar .on { background: #111; color: #fff }
+.grid { display: grid; grid-template-columns: repeat(3, 360px); gap: 18px } .page { background: var(--bg); color: var(--ink); border-radius: 14px; padding: 18px; box-shadow: 0 20px 40px -24px rgba(0,0,0,.3); min-height: 250px; position: relative; overflow: hidden }
+.page h3 { font-size: 13px; font-weight: 650; margin-bottom: 2px } .page p.s { font-size: 12px; color: var(--mute); margin-bottom: 14px; line-height: 1.45 }
+.btn { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); font-size: 12.5px; color: var(--ink2) } .btn.pri { background: var(--pill); color: var(--pillt); border-color: var(--pill) } .btn:active { transform: scale(.97) }
+/* 1 expand */
+.sh { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 8px 2px; width: 100% } .sh .chev { margin-left: auto; color: var(--mute); transition: transform var(--dur-base) var(--ease-out) } .closed .chev { transform: rotate(-90deg) }
+.ex { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-base) var(--ease-out) } .ex > div { overflow: hidden; transition: opacity var(--dur-base) var(--ease-out) } .closed .ex { grid-template-rows: 0fr } .closed .ex > div { opacity: 0 }
+.rm .ex { transition: none }
+.r { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--line); font-size: 13.5px; background: var(--bg) }
+.ck { width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid var(--mute); flex-shrink: 0; display: grid; place-items: center; cursor: pointer }
+.r.done .ck { background: var(--acc); border-color: var(--acc) } .r.done .ck::after { content: ''; width: 6px; height: 3px; border: solid #fff; border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg) translate(1px,-1px) } .r.tint { background: var(--accbg) } .r.done .tt { color: var(--mute) }
+.pop { animation: pop .42s cubic-bezier(.32,1.4,.5,1) } @keyframes pop { 0% { transform: scale(.6) } 60% { transform: scale(1.18) } 100% { transform: scale(1) } }
+.rm .pop { animation: none }
+.count { display: inline-block; font-variant-numeric: tabular-nums; color: var(--mute); font-weight: 500 } .bump { animation: bump .45s cubic-bezier(.32,1.4,.5,1) } @keyframes bump { 40% { transform: scale(1.35); color: var(--acc) } } .rm .bump { animation: none }
+/* segmented */
+.seg { position: relative; display: inline-flex; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; padding: 2px; height: 32px } .seg button { position: relative; z-index: 1; padding: 0 13px; font-size: 12.5px; color: var(--mute); transition: color var(--dur-fast) } .seg button.on { color: var(--ink) }
+.seg .hl { position: absolute; top: 2px; bottom: 2px; border-radius: 7px; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.14); transition: left .28s var(--spring), width .28s var(--spring) } .rm .seg .hl { transition: none }
+.chips { display: flex; gap: 6px; margin-top: 14px; position: relative } .chips button { position: relative; z-index: 1; height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; color: var(--ink2); transition: color var(--dur-fast) } .chips button.on { color: var(--pillt); border-color: transparent } .chips .hl { position: absolute; top: 0; height: 28px; border-radius: 99px; background: var(--pill); transition: left .28s var(--spring), width .28s var(--spring) } .rm .chips .hl { transition: none }
+/* page change */
+.pc { animation: pagein var(--dur-slow) var(--ease-out) } @keyframes pagein { from { opacity: .6; transform: translateY(4px) } } .rm .pc { animation: fade .12s } @keyframes fade { from { opacity: .6 } }
+.mini { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 12px; font-size: 13px } .mini b { display: block; font-size: 15px; margin-bottom: 6px }
+/* popover */
+.menu { position: absolute; left: 18px; top: 108px; width: 200px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px -12px rgba(0,0,0,.3); padding: 5px; transform-origin: top left; animation: popin .28s var(--spring) } .menu button { display: block; width: 100%; text-align: left; padding: 7px 9px; border-radius: 7px; font-size: 13px } .menu button:hover { background: var(--hover) }
+.menu.out { animation: popout .12s var(--ease-in) forwards } @keyframes popin { from { opacity: 0; transform: scale(.94) translateY(-4px) } } @keyframes popout { to { opacity: 0; transform: scale(.96) translateY(-2px) } }
+.rm .menu { animation: fade .12s } .rm .menu.out { animation: fadeout .1s forwards } @keyframes fadeout { to { opacity: 0 } }
+/* sheet */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.3); animation: fade .2s; z-index: 4 } .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: var(--bg); border-radius: 16px 16px 0 0; z-index: 5; padding: 10px 18px; animation: up .42s cubic-bezier(.32,1.1,.5,1); box-shadow: 0 -10px 30px -10px rgba(0,0,0,.3) } @keyframes up { from { transform: translateY(100%) } }
+.sheet.out { animation: down .22s var(--ease-in) forwards } @keyframes down { to { transform: translateY(100%) } } .grab { width: 36px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 14px }
+.rm .sheet { animation: fade .12s } .rm .sheet.out { animation: fadeout .1s forwards }
+/* toast */
+.toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--pill); color: var(--pillt); font-size: 12.5px; padding: 8px 13px; border-radius: 10px; display: flex; gap: 12px; animation: tin .3s var(--spring) } .toast b { color: var(--acc) } @keyframes tin { from { opacity: 0; transform: translate(-50%, 12px) } } .rm .toast { animation: fade .12s }
+.tag { font-size: 10.5px; font-weight: 600; color: var(--acc); background: var(--accbg); padding: 2px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px }
+</style>
+</head>
+<body>
+<p class="hint"><b>Motion demo (Phase 5).</b> Each card shows one pattern from MOTION.md. Tick <b>Reduce Motion</b> to see the calm version: quick fades only. Try them: <b>1</b> fold or open a section · <b>2</b> tick a task (the check pops, the count bumps, the row leaves and the others slide up, Undo) · <b>3</b> segmented switch and chips (the highlight slides) · <b>4</b> page change (soft fade, never blank) · <b>5</b> menu from its anchor · <b>6</b> sheet with toast. The timings are the tokens in MOTION.md: 120 / 200 / 320 ms, one ease-out curve, and the existing springs.</p>
+<div class="bar"><label><input type="checkbox" id="rm" /> Reduce Motion</label><button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></div>
+<div class="grid" id="g">
+  <div class="page" id="p1"><h3>1 · Expand / collapse <span class="tag">200 ms</span></h3><p class="s">Today sections, the Calendar routines line, Notes folders, "Show more".</p>
+    <div class="sec"><button class="sh" data-fold>Due today <span class="count">3</span><span class="chev">▾</span></button><div class="ex"><div><div class="r"><span class="ck"></span>Book flights to Goa</div><div class="r"><span class="ck"></span>CleverTap events</div><div class="r"><span class="ck"></span>Ship Today screen</div></div></div></div>
+    <div class="sec closed"><button class="sh" data-fold>Done today <span class="count">2</span><span class="chev">▾</span></button><div class="ex"><div><div class="r done"><span class="ck"></span><span class="tt">Review PR #42</span></div><div class="r done"><span class="ck"></span><span class="tt">Gym</span></div></div></div></div></div>
+  <div class="page" id="p2"><h3>2 · Done moment + list reflow <span class="tag">pop 420 · reflow spring</span></h3><p class="s">Board, Today, Routines, Calendar, task window: the same everywhere.</p>
+    <div style="font-size:13px;font-weight:600;padding:4px 2px 8px">Due today <span class="count" id="cnt">4</span> · Done <span class="count" id="dcnt">0</span></div><div id="list"></div></div>
+  <div class="page" id="p3"><h3>3 · Sliding highlight <span class="tag">spring 280</span></h3><p class="s">Week/Month, the Stats period, jump chips, tag chips.</p>
+    <div class="seg" id="seg"><span class="hl"></span><button class="on">Week</button><button>Month</button><button>3 months</button></div>
+    <div class="chips" id="chips"><span class="hl"></span><button class="on">All</button><button>Work</button><button>TrackU</button><button>Personal</button></div></div>
+  <div class="page" id="p4"><h3>4 · Page change <span class="tag">320 ms, from 0.6</span></h3><p class="s">Switching screens: a soft rise that never shows a blank page.</p>
+    <div class="seg" id="pages"><span class="hl"></span><button class="on">Today</button><button>Board</button><button>Stats</button></div><div id="pv"></div></div>
+  <div class="page" id="p5"><h3>5 · Menu from its anchor <span class="tag">spring 280 / out 120</span></h3><p class="s">Status/priority pickers, Display, the folder switcher.</p>
+    <button class="btn" data-menu>Display ▾</button><div id="mh"></div></div>
+  <div class="page" id="p6"><h3>6 · Sheet + toast <span class="tag">spring 420</span></h3><p class="s">The phone task sheet, quick add, More; toasts rise in.</p>
+    <button class="btn pri" data-sheet>Open sheet</button> <button class="btn" data-toast>Show toast</button><div id="sh"></div></div>
+</div>
+<script>
+const $ = s => document.querySelector(s), rm = () => document.body.classList.contains('rm')
+document.getElementById('rm').onchange = e => document.body.classList.toggle('rm', e.target.checked)
+document.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { document.querySelectorAll('.page').forEach(p => p.classList.toggle('dark', b.dataset.theme === 'dark')); document.querySelectorAll('[data-theme]').forEach(x => x.classList.toggle('on', x === b)) })
+// 1
+document.querySelectorAll('[data-fold]').forEach(b => b.onclick = () => b.parentElement.classList.toggle('closed'))
+// 2 — FLIP
+let items = ['Send invoice to Acme', 'Book flights to Goa', 'CleverTap events reduction', 'Ship Today screen'], done = [], last = null
+function drawList() { $('#list').innerHTML = items.map(t => `<div class="r" data-t="${t}"><span class="ck" data-done="${t}"></span><span class="tt">${t}</span></div>`).join('') + (done.length ? `<div style="font-size:12px;color:var(--mute);padding:10px 2px 4px">Done today</div>` + done.map(t => `<div class="r done" data-t="${t}"><span class="ck"></span><span class="tt">${t}</span></div>`).join('') : '') }
+function flip(mutate) {
+  const before = new Map([...document.querySelectorAll('#list .r')].map(el => [el.dataset.t, el.getBoundingClientRect().top]))
+  mutate(); drawList()
+  if (rm()) return
+  document.querySelectorAll('#list .r').forEach(el => { const b = before.get(el.dataset.t); if (b == null) return; const dy = b - el.getBoundingClientRect().top; if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.32,1.1,.5,1)' }) })
+}
+function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump') }
+$('#list').onclick = e => { const t = e.target.closest('[data-done]')?.dataset.done; if (!t) return
+  const row = e.target.closest('.r'); row.classList.add('done', 'tint'); row.querySelector('.ck').classList.add('pop')
+  setTimeout(() => { flip(() => { items = items.filter(x => x !== t); done.unshift(t) }); last = t; $('#cnt').textContent = items.length; $('#dcnt').textContent = done.length; bump($('#cnt')); bump($('#dcnt')); toast($('#p2'), 'Done: ' + t, () => { flip(() => { done = done.filter(x => x !== last); items.push(last) }); $('#cnt').textContent = items.length; $('#dcnt').textContent = done.length }) }, rm() ? 0 : 420) }
+drawList()
+// 3/4 — sliding highlight
+function seg(root, onPick) { const hl = root.querySelector('.hl'); const place = b => { hl.style.left = b.offsetLeft + 'px'; hl.style.width = b.offsetWidth + 'px' }
+  root.querySelectorAll('button').forEach(b => b.onclick = () => { root.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); place(b); onPick?.(b.textContent) }); requestAnimationFrame(() => place(root.querySelector('button.on'))) }
+seg($('#seg')); seg($('#chips'))
+const PV = { Today: ['Today', '3 of 7 done · Working on: reminders'], Board: ['Board', 'Not started 7 · In progress 2 · Done 2'], Stats: ['Stats', '17 tasks done · 86% routines'] }
+const showPage = n => { $('#pv').innerHTML = `<div class="mini pc"><b>${PV[n][0]}</b>${PV[n][1]}</div>` }
+seg($('#pages'), showPage); showPage('Today')
+// 5
+$('[data-menu]').onclick = () => { const m = $('#mh .menu'); if (m) { m.classList.add('out'); setTimeout(() => $('#mh').innerHTML = '', 130); return } $('#mh').innerHTML = '<div class="menu"><button>Due date ✓</button><button>Priority</button><button>Name</button><button>Hide Done today</button></div>' }
+// 6
+$('[data-sheet]').onclick = () => { $('#sh').innerHTML = '<div class="scrim" data-close></div><div class="sheet"><div class="grab"></div><b style="font-size:16px">Book flights to Goa</b><p class="s" style="margin-top:6px">Tap the dim area to close.</p></div>' }
+$('#p6').addEventListener('click', e => { if (e.target.matches('[data-close]')) { const s = $('#sh .sheet'); s.classList.add('out'); setTimeout(() => $('#sh').innerHTML = '', 230) } })
+$('[data-toast]').onclick = () => toast($('#p6'), 'Saved', null)
+function toast(page, text, undo) { page.querySelector('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `<span>${text}</span>${undo ? '<b style="cursor:pointer">Undo</b>' : ''}`; page.appendChild(t); if (undo) t.querySelector('b').onclick = () => { undo(); t.remove() }; setTimeout(() => t.remove(), 3500) }
+</script>
+</body>
+</html>

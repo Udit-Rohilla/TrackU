@@ -18,6 +18,7 @@ import { useStatuses } from '../hooks/useStatuses'
 import { statusIdOf } from '../lib/statuses'
 import { useOnResume } from '../hooks/useOnResume'
 import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
+import { isReduced } from '../lib/reduceMotion'
 
 // Today (Ledger): a "Working on" panel for the running task, then one quiet list —
 // In progress, Overdue, Due today, Done today (folded). Completing a task pops the
@@ -273,7 +274,7 @@ export default function TodayPage({ session }) {
       actions.setStatus(cur, doneStatus || 'done')
       toast('Completed', { action: { label: 'Undo', onClick: () => actions.setStatus({ ...cur, status_id: doneStatus?.id, status: 'done', timer_started_at: null }, from || 'not_started') } })
     }
-    if (!doneStatus || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return go()
+    if (!doneStatus || isReduced()) return go()
     clearTimeout(timers.current[task.id])
     setCompleting(c => ({ ...c, [task.id]: doneStatus }))
     timers.current[task.id] = setTimeout(go, 420)

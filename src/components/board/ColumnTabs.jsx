@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
+import { isReduced } from '../../lib/reduceMotion'
 
 // Phone Board: segmented switcher for the three columns. The highlight follows
 // the column pager 1:1 while you swipe (driven by scroll position, no re-render
@@ -34,7 +35,7 @@ export default function ColumnTabs({ columns, counts, scrollerRef }) {
   const go = i => {
     const el = scrollerRef.current
     if (!el) return
-    const instant = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const instant = isReduced()
     el.scrollTo({ left: i * el.clientWidth, behavior: instant ? 'auto' : 'smooth' })
   }
 

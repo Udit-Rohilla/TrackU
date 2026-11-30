@@ -55,15 +55,13 @@ body {
   }
 }
 
-/* Respect users who ask the OS to minimize motion: near-instant animations and
-   transitions instead of slides/fades, and no smooth-scroll. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+/* Settings → Reduce motion (the app's own switch, off by default): near-instant
+   animations and transitions instead of slides, and no smooth-scroll. */
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 /* ───────────────────────── Design system ─────────────────────────
@@ -140,9 +138,7 @@ body {
   transition-duration: 0.15s, 0.15s, 0.15s, 0.15s, 0.15s, 0.08s;
   transition-timing-function: ease;
 }
-@media (prefers-reduced-motion: reduce) {
-  [class*="active:scale"]:active, .btn-primary:active { transform: none !important; }
-}
+.reduce-motion [class*="active:scale"]:active, .reduce-motion .btn-primary:active { transform: none !important; }
 
 /* ── Notes editor (Tiptap) ───────────────────────────────── */
 .note-prose { font-size: 16px; line-height: 1.6; color: rgb(31 41 55); }
@@ -179,4 +175,4 @@ body {
 @keyframes check-ring { from { opacity: .7; transform: scale(.5) } to { opacity: 0; transform: scale(1.5) } }
 .count-bump { animation: count-bump .45s cubic-bezier(.32,1.4,.5,1) }
 @keyframes count-bump { 40% { transform: scale(1.35); color: theme('colors.accent.600') } }
-@media (prefers-reduced-motion: reduce) { .check-pop, .check-pop::after, .count-bump { animation: none } }
+.reduce-motion .check-pop, .reduce-motion .check-pop::after, .reduce-motion .count-bump { animation: none }

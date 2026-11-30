@@ -1,7 +1,9 @@
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { LazyMotion, MotionConfig } from 'motion/react'
+import { LazyMotion } from 'motion/react'
+import MotionRoot from './components/ui/MotionRoot'
+import { applyReduced } from './lib/reduceMotion'
 import App from './App.jsx'
 import { ToastProvider } from './components/ui/Toast'
 import { DialogProvider } from './components/ui/Dialog'
@@ -30,6 +32,8 @@ try {
   })
 } catch { /* very old Safari */ }
 
+applyReduced()   // app setting, not the OS (Settings → Reduce motion)
+
 const loadMotionFeatures = () => import('./lib/motionFeatures').then(r => r.default)
 
 // iOS Safari only shows :active (press feedback) when a touch listener exists.
@@ -38,7 +42,7 @@ document.addEventListener('touchstart', () => {}, { passive: true })
 ReactDOM.createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">
+      <MotionRoot>
         <LazyMotion features={loadMotionFeatures} strict>
           <ToastProvider>
             <DialogProvider>
@@ -46,7 +50,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             </DialogProvider>
           </ToastProvider>
         </LazyMotion>
-      </MotionConfig>
+      </MotionRoot>
     </QueryClientProvider>
   </BrowserRouter>
 )

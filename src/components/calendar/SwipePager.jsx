@@ -3,13 +3,14 @@ import { useMotionValue } from 'motion/react'
 import * as m from 'motion/react-m'
 import { animate } from 'motion'
 import { spring } from '../../lib/motion'
+import { isReduced } from '../../lib/reduceMotion'
 
 // Phone calendar paging: swipe left → next week/month, right → previous.
 // The page follows the finger 1:1, then either springs back or slides out while
 // the next page springs in from the other side. Vertical scrolling is untouched
 // (axis lock after 8 px). `pageKey` changes when the period changes (gesture or
 // the header arrows); `dir` (+1 next, −1 prev) says which side the new page enters from.
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reduced = () => isReduced()
 
 export default function SwipePager({ pageKey, onNext, onPrev, dirRef, children, className }) {
   const ref = useRef(null)

@@ -77,3 +77,8 @@
 - `pages/SettingsPage.jsx`: 680 px column of grouped rows, sticky jump chips with scroll-spy. General (theme segmented, Board opens on, Week starts on), Tags (colour dot cycles colours, inline rename, open-task count, delete with confirm, inline new tag), Statuses (existing manager in a group), Notifications (ntfy topic, Save, Send test → ✓ Working), Account (email, sign-in method, Change password opens the existing safe PasswordForm), Danger zone.
 - Week starts on (`lib/weekStart.js`) wired into Calendar week/month grids and ranges.
 - Verified (harness): desktop light, phone dark scrolled to bottom (Account active + visible, Danger reachable), no overflow. Build OK, lint 11. Not verified: real data writes, real iPhone.
+
+## 1 Dec 2026 — Phase 5 start: motion rules + Reduce motion setting (uncommitted)
+- MOTION.md proposed + demo `prototypes/motion.html` (6 patterns). Not yet applied screen by screen.
+- Udit: animations on even when the phone's Reduce Motion is on; give a setting instead. Done: `lib/reduceMotion.js`, `components/ui/MotionRoot.jsx`, CSS `.reduce-motion`, every `matchMedia('(prefers-reduced-motion)')` check replaced (SwipeCard, SwipePager, ColumnTabs, TaskCard, useSheet, Today, Settings); Settings → General → Reduce motion (Off/On).
+- Verified (harness): default off (no class), On → transitions ~0, Off restores, no console errors. Build OK, lint 10.
