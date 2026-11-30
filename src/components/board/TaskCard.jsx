@@ -1,5 +1,4 @@
 import { useSortable } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
 import { format, formatDistanceToNow } from 'date-fns'
 import clsx from 'clsx'
 import { memo, useState, useRef, useEffect, useLayoutEffect } from 'react'
@@ -184,21 +183,14 @@ function TaskCard({ task, onCardClick, onHold }) {
   }
   const onPick = (kind, el) => { const r = el.getBoundingClientRect(); setMenu({ kind, at: { x: r.left, y: r.bottom + 4 } }) }
   const {
-    attributes, listeners, setNodeRef,
-    transform, transition, isDragging,
-  } = useSortable({
-    id: task.id,
-    // Neighbours make room with a slight spring overshoot.
-    transition: {
-      duration: 300,
-      easing: 'cubic-bezier(0.25, 1.25, 0.45, 1)',
-    },
-  })
+    attributes, listeners, setNodeRef, isDragging,
+  } = useSortable({ id: task.id })
 
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      // No sortable transform: the purple drop line shows where the card lands, so
+      // neighbours stay still (two moving indicators read as jitter).
       {...attributes}
       {...listeners}
       onClick={() => !isDragging && onCardClick?.(task)}

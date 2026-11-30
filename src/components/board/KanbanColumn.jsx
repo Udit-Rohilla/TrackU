@@ -9,9 +9,12 @@ const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
 function DropLine() {
   return (
-    <div className="flex items-center gap-0 pointer-events-none -my-0.5 relative z-10">
-      <div className="w-3 h-3 rounded-full border-2 border-accent-500 bg-white dark:bg-gray-950 shrink-0 -mr-0.5" />
-      <div className="flex-1 h-0.5 bg-accent-500 rounded-full" />
+    // Zero-height, so showing the line never pushes the cards below it (-mb-2 cancels the space-y-2 gap it adds).
+    <div className="relative h-0 -mb-2 pointer-events-none z-10" aria-hidden>
+      <div className="absolute inset-x-0 -top-1.5 flex items-center">
+        <div className="w-3 h-3 rounded-full border-2 border-accent-500 bg-white dark:bg-gray-950 shrink-0 -mr-0.5" />
+        <div className="flex-1 h-0.5 bg-accent-500 rounded-full" />
+      </div>
     </div>
   )
 }

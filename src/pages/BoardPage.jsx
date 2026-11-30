@@ -1,10 +1,12 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import {
   DndContext, DragOverlay, closestCenter, pointerWithin, rectIntersection,
   PointerSensor, TouchSensor, useSensor, useSensors,
-  defaultDropAnimationSideEffects, MeasuringStrategy,
+  defaultDropAnimationSideEffects, MeasuringStrategy, useDroppable,
 } from '@dnd-kit/core'
+import { StatusIcon } from '../components/board/StatusMenu'
 import { arrayMove } from '@dnd-kit/sortable'
 import clsx from 'clsx'
 import PageHeader from '../components/ui/PageHeader'
@@ -69,6 +71,7 @@ export default function BoardPage({ session }) {
   const [filterOpen, setFilterOpen]     = useState(false)
   const searchQuery = ''   // page search moved to ⌘K (header search button)
   const [activeTask, setActiveTask]     = useState(null)
+  const [dragWidth, setDragWidth] = useState(null)
   const [dropIndicator, setDropIndicator] = useState(null)
   // { colId, beforeId? } — line above beforeId; or { colId, atEnd } — line at bottom
   const [addingToColumn, setAddingToColumn] = useState(null)
@@ -360,10 +363,13 @@ export default function BoardPage({ session }) {
     colOf(t) === st.id && (!isClosed(st) || (doneAt(t) && new Date(doneAt(t)) >= doneCutoff))))]))
   // Empty statuses are hidden (they'd only take space) — except the one you're adding to,
   // and the first open status when the whole board is empty.
-  // While dragging, every status is a drop target (so empty ones can be reached).
-  let columns = activeTask ? statuses : statuses.filter(st => tasksByStatus[st.id].length || st.id === addingToColumn)
+  let columns = statuses.filter(st => tasksByStatus[st.id].length || st.id === addingToColumn)
   if (!columns.length) columns = [statuses.find(st => !isClosed(st)) || statuses[0]]
   colIdsRef.current = new Set(statuses.map(st => st.id))
+  // While dragging, hidden (empty) statuses become drop targets in a floating bar at the
+  // bottom — no layout change, so nothing shifts or auto-scrolls under the card.
+  // Always mounted (so the drag system measures them at pickup); only visible while dragging.
+  const dropOnly = statuses.filter(st => !columns.includes(st))
 
   const visibleCount = columns.reduce((n, st) => n + tasksByStatus[st.id].length, 0)
 
@@ -373,6 +379,13 @@ export default function BoardPage({ session }) {
   // the very top or bottom when no card center happened to be closest).
   const collisionDetectionStrategy = useCallback((args) => {
     if (args.pointerCoordinates) pointerY.current = args.pointerCoordinates.y
+    // The floating "Move to" bar is position:fixed; check it directly by hit-testing.
+    if (args.pointerCoordinates) {
+      const { x, y } = args.pointerCoordinates
+      const el = document.elementsFromPoint(x, y).find(n => n.dataset?.dropStatus)
+      const c = el && args.droppableContainers.find(d => d.id === el.dataset.dropStatus)
+      if (c) return [{ id: c.id, data: { droppableContainer: c, value: 0 } }]
+    }
     const hits = pointerWithin(args)
     const pointerHits = hits.length ? hits : rectIntersection(args)
 
@@ -397,6 +410,8 @@ export default function BoardPage({ session }) {
   }, [])
 
   function handleDragStart({ active }) {
+    // Keep the floating copy exactly the size of the card you picked up.
+    setDragWidth(active.rect.current.initial?.width ?? null)
     setActiveTask(tasks.find(t => t.id === active.id) ?? null)
   }
 
@@ -769,7 +784,7 @@ export default function BoardPage({ session }) {
           {columns.map(col => (
             <div
               key={col.id}
-              className={`basis-full shrink-0 grow-0 min-w-0 snap-start snap-always overflow-y-auto px-4 py-4 h-full md:basis-[340px] md:w-[340px] md:h-auto md:snap-align-none md:overflow-visible md:p-0`}
+              className={`basis-full shrink-0 grow-0 min-w-0 snap-start snap-always overflow-y-auto px-4 py-4 h-full md:h-auto md:snap-align-none md:overflow-visible md:p-0 md:basis-[340px] md:w-[340px]`}
             >
               <KanbanColumn
                 id={col.id}
@@ -789,10 +804,18 @@ export default function BoardPage({ session }) {
             </div>
           ))}
         </div>
+        {dropOnly.length > 0 && createPortal(
+          <div aria-hidden={!activeTask} className={clsx('fixed inset-x-0 mx-auto w-fit bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-6 z-[70] flex items-center gap-2 p-1.5 rounded-2xl bg-white/95 dark:bg-gray-900/95 backdrop-blur border border-gray-200 dark:border-white/10 shadow-xl transition-opacity duration-150',
+            activeTask ? 'opacity-100' : 'opacity-0 pointer-events-none')}>
+            <span className="pl-2 pr-1 text-meta text-gray-500">Move to</span>
+            {dropOnly.map(st => <DropZone key={st.id} status={st} />)}
+          </div>,
+          document.body,
+        )}
         <DragOverlay dropAnimation={dropAnimation}>
           {activeTask ? (
             // Lift: the picked-up card grows and tilts slightly with a spring.
-            <m.div data-lift initial={{ scale: 1, rotate: 0 }} animate={{ scale: 1.04, rotate: 1.5 }} transition={spring.snappy}>
+            <m.div data-lift style={{ width: dragWidth || undefined }} initial={{ scale: 1, rotate: 0 }} animate={{ scale: 1.02, rotate: 1 }} transition={spring.snappy}>
               <TaskCardDisplay task={activeTask} isOverlay />
             </m.div>
           ) : null}
@@ -809,6 +832,18 @@ export default function BoardPage({ session }) {
           onArchive={(taskId) => { setTasks(prev => prev.filter(t => t.id !== taskId)); setEditingTask(null) }}
         />
       )}
+    </div>
+  )
+}
+
+// A status with no cards, offered as a drop target while dragging.
+function DropZone({ status }) {
+  const { setNodeRef, isOver } = useDroppable({ id: status.id })
+  return (
+    <div ref={setNodeRef} data-drop-status={status.id}
+      className={clsx('h-10 px-3 inline-flex items-center gap-2 rounded-xl border text-body font-medium transition-colors',
+        isOver ? 'border-accent-500 bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300' : 'border-dashed border-gray-300 dark:border-white/15 text-gray-700 dark:text-gray-200')}>
+      <StatusIcon status={status} />{status.name}
     </div>
   )
 }
