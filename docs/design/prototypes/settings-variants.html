@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Settings variations</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e4e4e7; padding: 20px; -webkit-font-smoothing: antialiased }
+button, input, select { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.55 system-ui; color: #555; margin: 0 0 12px 2px; max-width: 1250px }
+.bar { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center } .bar button { font: 600 12px system-ui; padding: 7px 11px; border-radius: 8px; background: #fff; border: 1px solid #ccc } .bar .on { background: #111; color: #fff } .bar .sep { width: 1px; height: 22px; background: #bbb; margin: 0 4px }
+.light { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --side:#fafafa; --hover:#f2f2f5; --acc:#9333ea; --accbg:#faf5ff; --red:#dc2626; --pill:#111; --pillt:#fff; --field:#fff }
+.dark { --ink:#f4f4f5; --ink2:#d4d4d8; --mute:#91919b; --line:#27272a; --bg:#09090b; --soft:#111113; --side:#0d0d0f; --hover:#1f1f23; --acc:#c084fc; --accbg:rgba(168,85,247,.1); --red:#f87171; --pill:#fff; --pillt:#111; --field:#18181b }
+.shell { width: 1240px; height: 780px; display: flex; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); background: var(--bg); color: var(--ink) }
+.nav { width: 190px; background: var(--side); border-right: 1px solid var(--line); padding: 16px 12px; font-size: 13px; color: var(--mute); line-height: 2.3; flex-shrink: 0 } .nav b { color: var(--ink) } .nav .on { color: var(--ink); font-weight: 600 }
+.page { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative }
+.hd { height: 56px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 0 28px; flex-shrink: 0 } .hd h1 { font-size: 17px; font-weight: 620 } .hd .sp { flex: 1 }
+.scroll { flex: 1; overflow-y: auto }
+/* shared controls */
+.grp { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--bg) }
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 52px } .row:last-child { border: 0 }
+.tx { flex: 1; min-width: 0 } .t { font-size: 14px; font-weight: 500 } .d { font-size: 12.5px; color: var(--mute); margin-top: 2px; line-height: 1.4 }
+.seg { display: inline-flex; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; padding: 2px; height: 32px; flex-shrink: 0 } .seg button { padding: 0 11px; border-radius: 7px; font-size: 12.5px; color: var(--mute) } .seg .on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12) }
+.sel { height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font-size: 13px; color: var(--ink2); background: var(--field) }
+.btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--ink2); flex-shrink: 0; white-space: nowrap } .btn.red { color: #fff; background: var(--red); border-color: var(--red) } .btn.redo { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, transparent) }
+.tg { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px } .tg:last-child { border: 0 } .tg .dot { width: 12px; height: 12px; border-radius: 4px; background: var(--c) } .tg .n { flex: 1 } .tg .c { font-size: 12px; color: var(--mute) } .tg .x { color: var(--mute) } .tg .grip { color: var(--mute); font-size: 11px }
+.st { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px } .st:last-child { border: 0 } .st .ic { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--c) } .st .ic.f { background: var(--c) } .st .n { flex: 1 } .st .ty { font-size: 12px; color: var(--mute) }
+.field { display: flex; gap: 8px; padding: 0 16px 14px } .field input { flex: 1; height: 36px; border: 1px solid var(--line); border-radius: 9px; padding: 0 11px; font-size: 14px; background: var(--field) }
+.av { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 13px; flex-shrink: 0 }
+.danger { border-color: color-mix(in srgb, var(--red) 30%, transparent) }
+.h { font-size: 15px; font-weight: 620 } .hs { font-size: 12.5px; color: var(--mute); margin-top: 4px; line-height: 1.5 }
+.add { color: var(--acc); font-size: 13px; font-weight: 550 }
+/* A — tabs, one section at a time */
+.tabs { display: flex; gap: 2px; padding: 0 28px; border-bottom: 1px solid var(--line) } .tabs button { padding: 12px 12px 11px; font-size: 13.5px; color: var(--mute); border-bottom: 2px solid transparent; margin-bottom: -1px } .tabs .on { color: var(--ink); border-color: var(--ink); font-weight: 550 }
+.A .body { max-width: 720px; margin: 0 auto; padding: 28px 28px 60px } .A .body .h { margin-bottom: 4px } .A .body .hs { margin-bottom: 16px }
+/* B — bento */
+.B .body { padding: 22px 28px 60px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; align-items: start }
+.card { border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 8px } .card .h { display: flex; justify-content: space-between; align-items: baseline } .card .hs { margin-bottom: 10px } .card .grp { border: 0; border-radius: 0; margin: 0 -16px } .card .row, .card .tg, .card .st { padding-left: 16px; padding-right: 16px } .card .row:first-child, .card .tg:first-child, .card .st:first-child { border-top: 1px solid var(--line) }
+.span2 { grid-column: span 2 } .B .danger.card { border-color: color-mix(in srgb, var(--red) 30%, transparent) }
+/* C — two-column rows (previous) */
+.C .body { max-width: 1040px; margin: 0 auto; padding: 4px 32px 60px } .C .sec { display: grid; grid-template-columns: 250px 1fr; gap: 40px; padding: 28px 0; border-bottom: 1px solid var(--line) } .C .sec:last-child { border: 0 }
+/* D — overview + drill in */
+.D .body { max-width: 760px; margin: 0 auto; padding: 24px 28px 60px }
+.tile { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--line); cursor: pointer } .tile:last-child { border: 0 } .tile:hover { background: var(--hover) } .tile .ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; background: var(--soft); flex-shrink: 0 } .tile .sum { font-size: 12.5px; color: var(--mute); text-align: right } .tile .chev { color: var(--mute) }
+.back { color: var(--acc); font-size: 13.5px; font-weight: 550; margin-bottom: 14px; display: inline-block }
+.search { height: 38px; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--mute); font-size: 14px; margin-bottom: 18px; background: var(--soft) } .search input { flex: 1; color: var(--ink) } .search input::placeholder { color: var(--mute) }
+.tag-lbl { font-size: 12.5px; font-weight: 600; color: var(--mute); padding: 16px 4px 8px }
+</style>
+</head>
+<body>
+<p class="hint"><b>Settings: 4 desktop layouts.</b> All four use your changes: <b>Sign out</b> is a red button in the Danger zone, Clear local data is gone, and Account and Danger sit together (Danger as its own red block). Flip between them with the buttons:
+<br><b>A · Tabs</b>: tabs under the title (General · Tags · Statuses · Notifications · Account), one section at a time in a calm centred column, like GitHub and Vercel. No long scroll.
+<br><b>B · Bento</b>: everything on one screen as cards in a grid (Appearance, Board, Notifications small; Tags, Statuses tall; Account + Danger side by side). See it all at a glance.
+<br><b>C · Two-column rows</b>: the last version, kept for comparison.
+<br><b>D · Overview → detail</b>: a short list of areas, each with a one-line summary (“Theme: System · Board opens on All”). Click one to open it full width with ‹ Settings to go back. Search at the top finds any setting. Feels like iOS Settings on desktop.</p>
+<div class="bar"><button data-v="A" class="on">A · Tabs</button><button data-v="B">B · Bento</button><button data-v="C">C · Two-column</button><button data-v="D">D · Overview → detail</button><span class="sep"></span><button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></div>
+<div class="shell light" id="shell"><div class="nav"><b>TrackU</b><br>Board<br>Today<br>Calendar<br>Notes<br>Routines<br>Stats<br><br><span class="on">Settings</span></div><div class="page" id="page"></div></div>
+<script>
+let v = 'A', tab = 'general', dOpen = null, theme = 'system'
+const TAGS = [['Work', '#059669', 12], ['TrackU', '#7c3aed', 8], ['Personal', '#2563eb', 5], ['Health', '#e11d48', 2]]
+const STAT = [['Not started', '#8b8b98', 'Not started', 0], ['In progress', '#eab308', 'Started · runs the timer', 0], ['On hold', '#f97316', 'Started', 0], ['Done', '#9333ea', 'Completed', 1]]
+const S = {
+  general: { title: 'General', sub: 'How TrackU looks and opens.', ico: '◐', sum: 'Theme: System · Board opens on All',
+    html: () => `<div class="grp"><div class="row"><div class="tx"><div class="t">Theme</div><div class="d">System follows your device.</div></div><span class="seg">${['light', 'dark', 'system'].map(t => `<button class="${theme === t ? 'on' : ''}" data-th="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</span></div>
+      <div class="row"><div class="tx"><div class="t">Board opens on</div><div class="d">Which tag the Board shows first.</div></div><select class="sel"><option>All tasks</option>${TAGS.map(t => `<option>${t[0]}</option>`).join('')}</select></div>
+      <div class="row"><div class="tx"><div class="t">Week starts on</div><div class="d">Calendar and Stats.</div></div><span class="seg"><button class="on">Sun</button><button>Mon</button></span></div></div>` },
+  tags: { title: 'Tags', sub: 'Group tasks across the Board, Today and Calendar. Drag to reorder.', ico: '#', sum: '4 tags',
+    html: () => `<div class="grp">${TAGS.map(([n, c, k]) => `<div class="tg" style="--c:${c}"><span class="grip">⋮⋮</span><span class="dot"></span><span class="n">${n}</span><span class="c">${k} open</span><span class="x">✕</span></div>`).join('')}<div class="tg"><span style="width:12px;color:var(--mute)">＋</span><span style="color:var(--mute)">New tag</span></div></div>` },
+  statuses: { title: 'Statuses', sub: 'The columns on your Board. Each has a type that tells TrackU what it means.', ico: '◔', sum: '4 statuses',
+    html: () => `<div class="grp">${STAT.map(([n, c, t, f]) => `<div class="st" style="--c:${c}"><span class="grip" style="color:var(--mute);font-size:11px">⋮⋮</span><span class="ic ${f ? 'f' : ''}"></span><span class="n">${n}</span><span class="ty">${t}</span></div>`).join('')}<div class="st"><span class="add">＋ Add status</span></div></div>` },
+  notifications: { title: 'Notifications', sub: 'Reminders and due-date nudges on your phone.', ico: '🔔', sum: 'ntfy · tracku-udit-7f3k ✓',
+    html: () => `<div class="grp"><div class="row"><div class="tx"><div class="t">Push via ntfy</div><div class="d">Install the ntfy app, subscribe to your topic, paste it here.</div></div><span style="font-size:12px;color:#059669">✓ Working</span></div><div class="field"><input value="tracku-udit-7f3k" /><button class="btn">Save</button><button class="btn">Send test</button></div></div>` },
+  account: { title: 'Account', sub: 'How you sign in.', ico: '👤', sum: 'udit@example.com · Google',
+    html: () => `<div class="grp"><div class="row"><span class="av">UR</span><div class="tx"><div class="t">udit@example.com</div><div class="d">Signed in with Google</div></div></div><div class="row"><div class="tx"><div class="t">Password</div><div class="d">Use email and password as well as Google.</div></div><button class="btn">Change password</button></div></div>` },
+  danger: { title: 'Danger zone', sub: 'Ends your session on this device.',
+    html: () => `<div class="grp danger"><div class="row"><div class="tx"><div class="t">Sign out</div><div class="d">Signs you out here. Your tasks stay safe.</div></div><button class="btn red">Sign out</button></div></div>` },
+}
+const TABS = ['general', 'tags', 'statuses', 'notifications', 'account']
+const head = (k, red) => `<div class="h" ${red ? 'style="color:var(--red)"' : ''}>${S[k].title}</div><div class="hs">${S[k].sub}</div>`
+function A() {
+  const body = tab === 'account' ? `${head('account')}${S.account.html()}<div style="height:28px"></div>${head('danger', 1)}${S.danger.html()}` : head(tab) + S[tab].html()
+  return `<div class="hd"><h1>Settings</h1></div><div class="tabs">${TABS.map(t => `<button class="${tab === t ? 'on' : ''}" data-tab="${t}">${S[t].title}</button>`).join('')}</div><div class="scroll A"><div class="body">${body}</div></div>`
+}
+function B() {
+  const card = (k, cls = '', red) => `<div class="card ${cls} ${red ? 'danger' : ''}"><div class="h" ${red ? 'style="color:var(--red)"' : ''}>${S[k].title}${k === 'tags' ? '<span class="add">＋ New</span>' : ''}</div><div class="hs">${S[k].sub}</div>${S[k].html()}</div>`
+  return `<div class="hd"><h1>Settings</h1></div><div class="scroll B"><div class="body">
+    ${card('general', 'span2')}${card('notifications')}${card('tags')}${card('statuses')}<div style="display:grid;gap:16px">${card('account')}${card('danger', '', 1)}</div></div></div>`
+}
+function C() {
+  const sec = (k, red) => `<div class="sec"><div>${head(k, red)}</div><div>${S[k].html()}</div></div>`
+  return `<div class="hd"><h1>Settings</h1></div><div class="scroll C"><div class="body">${['general', 'tags', 'statuses', 'notifications', 'account'].map(k => sec(k)).join('')}${sec('danger', 1)}</div></div>`
+}
+function D() {
+  if (dOpen) return `<div class="hd"><h1>Settings</h1></div><div class="scroll D"><div class="body"><a class="back" data-dback>‹ Settings</a>${head(dOpen)}${S[dOpen].html()}${dOpen === 'account' ? `<div style="height:28px"></div>${head('danger', 1)}${S.danger.html()}` : ''}</div></div>`
+  return `<div class="hd"><h1>Settings</h1></div><div class="scroll D"><div class="body"><label class="search">⌕ <input placeholder="Search settings — theme, tags, password…" /></label>
+    <div class="grp">${TABS.map(k => `<div class="tile" data-dopen="${k}"><span class="ico">${S[k].ico}</span><div class="tx"><div class="t">${S[k].title}</div><div class="d">${S[k].sub}</div></div><span class="sum">${S[k].sum}</span><span class="chev">›</span></div>`).join('')}</div>
+    <div class="tag-lbl" style="color:var(--red)">Danger zone</div>${S.danger.html()}</div></div>`
+}
+function render() { document.getElementById('page').innerHTML = { A, B, C, D }[v]() }
+document.addEventListener('click', e => {
+  const t = e.target
+  if (t.closest('[data-v]')) { v = t.closest('[data-v]').dataset.v; document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); dOpen = null; return render() }
+  if (t.closest('[data-theme]')) { const th = t.closest('[data-theme]').dataset.theme; shell.className = 'shell ' + th; document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === th)); return }
+  if (t.closest('[data-tab]')) { tab = t.closest('[data-tab]').dataset.tab; return render() }
+  if (t.closest('[data-th]')) { theme = t.closest('[data-th]').dataset.th; return render() }
+  if (t.closest('[data-dopen]')) { dOpen = t.closest('[data-dopen]').dataset.dopen; return render() }
+  if (t.closest('[data-dback]')) { dOpen = null; return render() }
+})
+render()
+</script>
+</body>
+</html>

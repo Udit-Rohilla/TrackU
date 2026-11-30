@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import clsx from 'clsx'
-import { Sun, Monitor, Moon, LogOut, Bell, Tag, Palette, LayoutGrid, User, AlertTriangle, Pencil, Trash2, Columns3 } from 'lucide-react'
+import { X, Plus } from 'lucide-react'
 import { supabase, withSessionRetry } from '../lib/supabase'
 import { useToast } from '../components/ui/toastContext'
 import { sendNtfyNotification } from '../lib/notifications'
@@ -9,461 +9,287 @@ import PasswordForm from '../components/settings/PasswordForm'
 import StatusSettings from '../components/settings/StatusSettings'
 import { useDialog } from '../components/ui/dialogContext'
 
-const COLORS = ['#7C3AED','#2563EB','#0891B2','#059669','#D97706','#DC2626','#DB2777','#9CA3AF']
+// Settings (Ledger): one centred column of grouped rows — label + description on
+// the left, the control on the right. Jump chips scroll to each section and light
+// up as you scroll (the last one also when you reach the bottom). Account and the
+// Danger zone share one chip; Danger is its own red block at the end.
 
+const COLORS = ['#7C3AED', '#2563EB', '#0891B2', '#059669', '#D97706', '#DC2626', '#DB2777', '#9CA3AF']
+const SECTIONS = [['general', 'General'], ['tags', 'Tags'], ['statuses', 'Statuses'], ['notifications', 'Notifications'], ['account', 'Account']]
 
-function Card({ children, className }) {
+// Per-user preferences kept in this browser. Cleared on sign-out.
+function clearAppStorage() {
+  try { Object.keys(localStorage).filter(k => k.startsWith('tracku_')).forEach(k => localStorage.removeItem(k)) } catch { /* private mode */ }
+}
+
+const Group = ({ children, className }) => <div className={clsx('rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden bg-white dark:bg-gray-950', className)}>{children}</div>
+function Row({ title, desc, children, className }) {
   return (
-    <div className={clsx('card overflow-hidden', className)}>
+    <div className={clsx('flex items-center gap-3.5 px-4 py-3 min-h-[52px] border-b last:border-b-0 border-gray-100 dark:border-white/[0.06]', className)}>
+      <div className="flex-1 min-w-0">
+        <p className="text-[14px] font-medium text-gray-900 dark:text-white">{title}</p>
+        {desc && <p className="text-[12.5px] leading-snug text-gray-500 dark:text-gray-400 mt-0.5">{desc}</p>}
+      </div>
       {children}
     </div>
   )
 }
-
-function CardHeader({ icon: Icon, title, color = 'text-accent-600 dark:text-accent-400' }) {
+function Seg({ value, options, onChange }) {
   return (
-    <div className="flex items-center gap-2 px-5 pt-5 pb-1">
-      <Icon size={16} strokeWidth={2} className={clsx('shrink-0', color)} />
-      <h2 className="text-body font-semibold text-gray-900 dark:text-white">{title}</h2>
-    </div>
-  )
-}
-
-function ThemeOption({ id, label, icon: Icon, active, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      className={clsx(
-        'flex-1 flex flex-col items-center gap-2 py-3.5 px-2 rounded-xl border-2 transition-all active:scale-95',
-        active
-          ? 'border-accent-500 bg-accent-50 dark:bg-accent-950/30'
-          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800/50',
-      )}
-    >
-      <Icon
-        size={20}
-        strokeWidth={1.8}
-        className={active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400'}
-      />
-      <span className={clsx(
-        'text-xs font-medium',
-        active ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400',
-      )}>{label}</span>
-    </button>
-  )
-}
-
-function ColorDots({ selected, onChange }) {
-  return (
-    <div className="flex gap-2 flex-wrap">
-      {COLORS.map(c => (
-        <button
-          key={c}
-          onClick={() => onChange(c)}
-          className="w-5 h-5 rounded-full transition-transform hover:scale-110 active:scale-95 shrink-0"
-          style={{ backgroundColor: c, outline: selected === c ? `2.5px solid ${c}` : 'none', outlineOffset: 2 }}
-        />
+    <div className="inline-flex h-8 p-0.5 rounded-[9px] bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 shrink-0">
+      {options.map(([id, label]) => (
+        <button key={id} type="button" onClick={() => onChange(id)} aria-pressed={value === id}
+          className={clsx('px-2.5 md:px-3 rounded-[7px] text-[12.5px] font-medium transition-colors', value === id ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400')}>{label}</button>
       ))}
     </div>
   )
 }
-
-// Per-user preferences kept in this browser (board filter, sort, tag tabs…).
-// Cleared on sign-out so the next person on this device starts clean.
-function clearAppStorage() {
-  try {
-    Object.keys(localStorage).filter(k => k.startsWith('tracku_')).forEach(k => localStorage.removeItem(k))
-  } catch { /* private mode */ }
-}
+const btn = 'h-8 px-3 rounded-lg border border-gray-200 dark:border-white/10 text-meta font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 whitespace-nowrap shrink-0 disabled:opacity-50'
 
 export default function SettingsPage({ session }) {
+  const uid = session.user.id
   const dialog = useDialog()
-  // Open tasks per status, so deleting a status can offer to move them.
-  const [statusCounts, setStatusCounts] = useState({})
-  useEffect(() => {
-    supabase.from('tasks').select('status_id').eq('user_id', session.user.id).neq('archived', true)
-      .then(({ data, error }) => { if (!error) setStatusCounts((data || []).reduce((m, t) => ({ ...m, [t.status_id]: (m[t.status_id] || 0) + 1 }), {})) })
-  }, [session.user.id])
   const toast = useToast()
-  const [loading, setLoading]             = useState(true)
-  const [theme, setThemeState]            = useState(localStorage.getItem('theme') || 'system')
+  const [statusCounts, setStatusCounts] = useState({})
+  const [tagCounts, setTagCounts] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [theme, setThemeState] = useState(localStorage.getItem('theme') || 'system')
+  const [defaultFilter, setDefaultFilter] = useState(localStorage.getItem('tracku_board_default') || 'all')
+  const [weekStart, setWeekStart] = useState(localStorage.getItem('tracku_week_start') === '1' ? '1' : '0')
+  const [tags, setTags] = useState([])
+  const [names, setNames] = useState({})
+  const [newTag, setNewTag] = useState('')
+  const [ntfyTopic, setNtfyTopic] = useState('')
+  const [ntfyState, setNtfyState] = useState(null)   // saved | ok | null
+  const [testing, setTesting] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
+  const [active, setActive] = useState('general')
+  const scrollRef = useRef(null)
+  const chipsRef = useRef(null)
+  // Keep the highlighted chip visible in the (phone) chip row.
+  useEffect(() => {
+    const row = chipsRef.current, chip = row?.querySelector('[aria-current=true]')
+    if (!row || !chip) return
+    const l = chip.offsetLeft - 16, r = chip.offsetLeft + chip.offsetWidth + 16 - row.clientWidth
+    if (row.scrollLeft > l) row.scrollLeft = l
+    else if (row.scrollLeft < r) row.scrollLeft = r
+  }, [active])
+  const provider = session.user.app_metadata?.providers?.includes('google') || session.user.app_metadata?.provider === 'google' ? 'Google' : 'email'
 
   useEffect(() => {
-    const sync = () => {
-      setThemeState(localStorage.getItem('theme') || 'system')
-    }
+    const sync = () => setThemeState(localStorage.getItem('theme') || 'system')
     window.addEventListener('tracku:appearance', sync)
     return () => window.removeEventListener('tracku:appearance', sync)
   }, [])
-  const [defaultFilter, setDefaultFilter] = useState(localStorage.getItem('tracku_board_default') || 'all')
-  const [tags, setTags]                   = useState([])
-  const [editingTagId, setEditingTagId]   = useState(null)
-  const [editForm, setEditForm]           = useState({ name: '', color: '' })
-  const [deletingTagId, setDeletingTagId] = useState(null)
-  const [newTag, setNewTag]               = useState(null)
-  const [ntfyTopic, setNtfyTopic]         = useState('')
-  const [ntfySaved, setNtfySaved]         = useState(false)
-  const [testing, setTesting]             = useState(false)
-  const [signingOut, setSigningOut]       = useState(false)
 
   useEffect(() => {
     Promise.all([
-      supabase.from('user_settings').select('ntfy_topic, theme').eq('user_id', session.user.id).maybeSingle(),
+      supabase.from('user_settings').select('ntfy_topic, theme').eq('user_id', uid).maybeSingle(),
       supabase.from('tags').select('*').order('position', { ascending: true, nullsFirst: false }).order('name'),
-    ]).then(([{ data: settings }, { data: tagData }]) => {
+      supabase.from('tasks').select('status_id, status, task_tags(tag_id)').eq('user_id', uid).neq('archived', true),
+    ]).then(([{ data: settings }, { data: tagData }, { data: taskData }]) => {
       if (settings?.ntfy_topic) setNtfyTopic(settings.ntfy_topic)
-      if (settings?.theme) {
-        if (!localStorage.getItem('theme')) {
-          setThemeState(settings.theme)
-          applyTheme(settings.theme)
-        }
-      }
+      if (settings?.theme && !localStorage.getItem('theme')) { setThemeState(settings.theme); applyTheme(settings.theme) }
       setTags(tagData || [])
+      const sc = {}, tc = {}
+      ;(taskData || []).forEach(t => {
+        sc[t.status_id] = (sc[t.status_id] || 0) + 1
+        if (t.status !== 'done') (t.task_tags || []).forEach(x => { tc[x.tag_id] = (tc[x.tag_id] || 0) + 1 })
+      })
+      setStatusCounts(sc); setTagCounts(tc)
       setLoading(false)
     })
-  }, [session.user.id])
+  }, [uid])
 
-  async function handleThemeChange(t) {
-    setThemeState(t)
-    applyTheme(t)
-    const { error } = await withSessionRetry(() => supabase.from('user_settings').upsert(
-      { user_id: session.user.id, theme: t, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' },
-    ))
+  // Jump chips: highlight the section in view; the last one at the bottom.
+  function onScroll() {
+    const sc = scrollRef.current
+    if (!sc) return
+    let cur = 'general'
+    for (const [id] of SECTIONS) { const el = sc.querySelector(`#settings-${id}`); if (el && el.offsetTop - sc.scrollTop < 140) cur = id }
+    if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 8) cur = SECTIONS.at(-1)[0]
+    setActive(cur)
+  }
+  function jump(id) {
+    const sc = scrollRef.current, el = sc?.querySelector(`#settings-${id}`)
+    if (el) sc.scrollTo({ top: el.offsetTop - 64, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+
+  async function changeTheme(t) {
+    setThemeState(t); applyTheme(t)
+    const { error } = await withSessionRetry(() => supabase.from('user_settings').upsert({ user_id: uid, theme: t, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }))
     if (error) toast("Theme changed here, but couldn't sync it to your other devices", { tone: 'error' })
   }
+  function changeDefault(id) { setDefaultFilter(id); localStorage.setItem('tracku_board_default', id) }
+  function changeWeekStart(v) { setWeekStart(v); localStorage.setItem('tracku_week_start', v); window.dispatchEvent(new Event('tracku:weekstart')) }
 
-  function handleDefaultFilterChange(id) {
-    setDefaultFilter(id)
-    localStorage.setItem('tracku_board_default', id)
+  async function updateTag(tag, patch) {
+    const before = tag
+    setTags(prev => prev.map(t => t.id === tag.id ? { ...t, ...patch } : t))
+    const { error } = await withSessionRetry(() => supabase.from('tags').update(patch).eq('id', tag.id))
+    if (error) { setTags(prev => prev.map(t => t.id === tag.id ? before : t)); toast("Couldn't save the tag — check your connection", { tone: 'error' }) }
   }
-
-  function startEdit(tag) {
-    setEditingTagId(tag.id)
-    setEditForm({ name: tag.name, color: tag.color })
-    setDeletingTagId(null)
-    setNewTag(null)
+  function commitName(tag) {
+    const v = (names[tag.id] ?? tag.name).trim()
+    setNames(n => { const x = { ...n }; delete x[tag.id]; return x })
+    if (v && v !== tag.name) updateTag(tag, { name: v })
   }
-
-  async function saveEdit(tagId) {
-    const name = editForm.name.trim()
-    if (!name) return
-    const { error } = await withSessionRetry(() => supabase.from('tags').update({ name, color: editForm.color }).eq('id', tagId))
-    if (error) { toast("Couldn't save the tag — check your connection", { tone: 'error' }); return }
-    setTags(prev => prev.map(t => t.id === tagId ? { ...t, name, color: editForm.color } : t))
-    setEditingTagId(null)
-  }
-
-  async function deleteTag(tagId) {
-    // Deleting the tag removes its task links too (ON DELETE CASCADE), so one
-    // write either fully succeeds or leaves everything as it was.
-    const { error } = await withSessionRetry(() => supabase.from('tags').delete().eq('id', tagId))
+  async function deleteTag(tag) {
+    const n = tagCounts[tag.id] || 0
+    if (!await dialog.confirm({ title: `Delete “${tag.name}”?`, message: n ? `It's on ${n} open ${n === 1 ? 'task' : 'tasks'}. The tasks stay; only the tag is removed.` : 'The tag is removed from every task.', confirmLabel: 'Delete tag', danger: true })) return
+    const { error } = await withSessionRetry(() => supabase.from('tags').delete().eq('id', tag.id))
     if (error) { toast("Couldn't delete the tag — check your connection", { tone: 'error' }); return }
-    setTags(prev => prev.filter(t => t.id !== tagId))
-    setDeletingTagId(null)
+    setTags(prev => prev.filter(t => t.id !== tag.id))
+    if (defaultFilter === tag.id) changeDefault('all')
   }
-
   async function createTag() {
-    const name = newTag?.name?.trim()
-    if (!name) { setNewTag(null); return }
-    const color = newTag.color || '#7C3AED'
-    const { data } = await withSessionRetry(() => supabase.from('tags').insert({ name, color, user_id: session.user.id }).select().single())
-    if (!data) { toast("Couldn't create the tag — check your connection", { tone: 'error' }); return }
-    if (data) setTags(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
-    setNewTag(null)
+    const name = newTag.trim()
+    if (!name) return
+    setNewTag('')
+    const color = COLORS[tags.length % COLORS.length]
+    const { data } = await withSessionRetry(() => supabase.from('tags').insert({ name, color, user_id: uid, position: tags.length }).select().single())
+    if (!data) { setNewTag(name); toast("Couldn't create the tag — check your connection", { tone: 'error' }); return }
+    setTags(prev => [...prev, data])
   }
 
   async function saveNtfy() {
-    const { error } = await withSessionRetry(() => supabase.from('user_settings').upsert(
-      { user_id: session.user.id, ntfy_topic: ntfyTopic.trim() || null, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' },
-    ))
+    const { error } = await withSessionRetry(() => supabase.from('user_settings').upsert({ user_id: uid, ntfy_topic: ntfyTopic.trim() || null, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }))
     if (error) { toast("Couldn't save the topic — check your connection", { tone: 'error' }); return }
-    setNtfySaved(true)
-    setTimeout(() => setNtfySaved(false), 2000)
+    setNtfyState('saved')
   }
-
   async function testNotification() {
     const topic = ntfyTopic.trim()
     if (!topic) return
     setTesting(true)
     const ok = await sendNtfyNotification(topic, 'TrackU Test', 'Your reminders are working!')
     setTesting(false)
-    if (ok) toast('Test notification sent')
-    else toast('Test failed — check the topic name and try again', { tone: 'error' })
+    if (ok) { setNtfyState('ok'); toast('Test notification sent') } else toast('Test failed — check the topic name and try again', { tone: 'error' })
   }
-
-  async function handleSignOut() {
-    setSigningOut(true)
-    clearAppStorage()
+  async function signOut() {
+    if (!await dialog.confirm({ title: 'Sign out?', message: 'You’ll be signed out on this device. Your tasks stay safe.', confirmLabel: 'Sign out', danger: true })) return
+    setSigningOut(true); clearAppStorage()
     await supabase.auth.signOut()
   }
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
-  )
+  if (loading) return <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
 
-  const allFilterOpts = [{ id: 'all', name: 'All Tasks', color: '#9CA3AF' }, ...tags]
-
+  const h2 = 'px-1 pb-2 text-[12.5px] font-semibold text-gray-500 dark:text-gray-400 flex items-baseline justify-between'
   return (
     <div className="flex flex-col h-full overflow-hidden">
-
-      {/* Page header */}
-      <div className="px-5 md:px-8 pt-5 md:pt-6 pb-4 shrink-0">
-        <h1 className="text-display text-gray-900 dark:text-white">Settings</h1>
-        <p className="hidden md:block text-xs text-gray-500 dark:text-gray-400 mt-0.5">Manage your workspace preferences and account</p>
+      <div className="flex items-center px-4 md:px-6 h-14 border-b border-gray-100 dark:border-gray-800 shrink-0">
+        <h1 className="text-title text-gray-900 dark:text-white">Settings</h1>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-8">
-        <div className="space-y-3 max-w-5xl">
-
-          {/* ── Row 1: Appearance + Default View ── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-
-            {/* Appearance */}
-            <Card>
-              <CardHeader icon={Palette} title="Appearance" />
-              <div className="px-5 pt-3 pb-5">
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Interface theme</p>
-                <div className="flex gap-2.5">
-                  <ThemeOption id="light"  label="Light"  icon={Sun}     active={theme === 'light'}  onClick={() => handleThemeChange('light')}  />
-                  <ThemeOption id="dark"   label="Dark"   icon={Moon}    active={theme === 'dark'}   onClick={() => handleThemeChange('dark')}   />
-                  <ThemeOption id="system" label="System" icon={Monitor} active={theme === 'system'} onClick={() => handleThemeChange('system')} />
-                </div>
-              </div>
-            </Card>
-
-            {/* Default View */}
-            <Card>
-              <CardHeader icon={LayoutGrid} title="Default Tag View" />
-              <div className="px-5 pt-3 pb-5">
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Board opens to this tag filter on every visit</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {allFilterOpts.map(opt => (
-                    <button
-                      key={opt.id}
-                      onClick={() => handleDefaultFilterChange(opt.id)}
-                      className={clsx(
-                        'flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs transition-all text-left active:scale-95',
-                        defaultFilter === opt.id
-                          ? 'bg-accent-50 dark:bg-accent-950/30 text-accent-700 dark:text-accent-300 font-medium'
-                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800',
-                      )}
-                    >
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: opt.color }} />
-                      <span className="truncate">{opt.name}</span>
-                      {defaultFilter === opt.id && (
-                        <span className="ml-auto w-3.5 h-3.5 rounded-full bg-accent-600 flex items-center justify-center text-white text-[11px] shrink-0">✓</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </Card>
+      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto">
+        {/* Jump chips */}
+        <div className="sticky top-0 z-10 bg-white/90 dark:bg-gray-950/90 backdrop-blur border-b border-gray-100 dark:border-white/[0.06]">
+          <div ref={chipsRef} className="relative max-w-[680px] mx-auto px-4 md:px-6 py-2.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            {SECTIONS.map(([id, label]) => (
+              <button key={id} type="button" onClick={() => jump(id)} aria-current={active === id ? 'true' : undefined}
+                className={clsx('shrink-0 h-7 px-3 rounded-full border text-[12.5px] font-medium transition-colors',
+                  active === id ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white' : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 hover:border-gray-300')}>{label}</button>
+            ))}
           </div>
+        </div>
 
-          {/* ── Row 2: Labels + Notifications ── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="max-w-[680px] mx-auto px-4 md:px-6 pt-2 pb-36 md:pb-24 space-y-7">
+          {/* General */}
+          <section id="settings-general" className="pt-4">
+            <h2 className={h2}>General</h2>
+            <Group>
+              <Row title="Theme" desc="System follows your device.">
+                <Seg value={theme} onChange={changeTheme} options={[['light', 'Light'], ['dark', 'Dark'], ['system', 'System']]} />
+              </Row>
+              <Row title="Board opens on" desc="Which tag the Board shows first.">
+                <select value={defaultFilter} onChange={e => changeDefault(e.target.value)}
+                  className="h-8 max-w-[9rem] rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900 px-2 text-meta text-gray-700 dark:text-gray-200">
+                  <option value="all">All tasks</option>
+                  {tags.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </Row>
+              <Row title="Week starts on" desc="Calendar weeks and months.">
+                <Seg value={weekStart} onChange={changeWeekStart} options={[['0', 'Sun'], ['1', 'Mon']]} />
+              </Row>
+            </Group>
+          </section>
 
-            {/* Labels */}
-            <Card>
-              <CardHeader icon={Tag} title="Manage Tags" />
-              <div className="px-5 pt-3 pb-4">
-                <div className="space-y-0.5">
-                  {tags.map(tag => (
-                    <div key={tag.id}>
-                      {editingTagId === tag.id ? (
-                        <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 space-y-2.5 border border-accent-200 dark:border-accent-800">
-                          <input
-                            autoFocus
-                            value={editForm.name}
-                            onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))}
-                            onKeyDown={e => { if (e.key === 'Enter') saveEdit(tag.id); if (e.key === 'Escape') setEditingTagId(null) }}
-                            className="w-full text-sm bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-accent-400"
-                          />
-                          <div className="flex items-center gap-2">
-                            <ColorDots selected={editForm.color} onChange={c => setEditForm(p => ({ ...p, color: c }))} />
-                            <div className="flex gap-1.5 ml-auto shrink-0">
-                              <button onClick={() => saveEdit(tag.id)} className="text-xs px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-700 text-white font-medium transition-all active:scale-95">Save</button>
-                              <button onClick={() => setEditingTagId(null)} className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all active:scale-95">Cancel</button>
-                            </div>
-                          </div>
-                        </div>
-                      ) : deletingTagId === tag.id ? (
-                        <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-50 dark:bg-red-900/20">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
-                          <span className="flex-1 text-xs text-red-600 dark:text-red-400">Delete "{tag.name}"?</span>
-                          <button onClick={() => deleteTag(tag.id)} className="text-xs px-3 py-1.5 rounded-lg bg-red-500 hover:bg-red-600 text-white font-medium transition-all active:scale-95">Yes</button>
-                          <button onClick={() => setDeletingTagId(null)} className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-white dark:hover:bg-gray-800 transition-all active:scale-95">No</button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/60 group transition-colors">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
-                          <span className="flex-1 text-sm text-gray-700 dark:text-gray-300">{tag.name}</span>
-                          {/* Always visible on mobile (no hover); hover-reveal on desktop */}
-                          <div className="flex gap-1 opacity-100 md:can-hover:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                            <button
-                              onClick={() => startEdit(tag)}
-                              className="p-2 md:p-1.5 rounded-lg text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all"
-                            >
-                              <Pencil size={13} strokeWidth={2} />
-                            </button>
-                            <button
-                              onClick={() => { setDeletingTagId(tag.id); setEditingTagId(null) }}
-                              className="p-2 md:p-1.5 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all"
-                            >
-                              <Trash2 size={13} strokeWidth={2} />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-
-                  {tags.length === 0 && !newTag && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 px-3 py-2">No labels yet.</p>
-                  )}
-
-                  {newTag ? (
-                    <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 space-y-2.5 mt-1 border border-accent-200 dark:border-accent-800">
-                      <input
-                        autoFocus
-                        value={newTag.name}
-                        onChange={e => setNewTag(p => ({ ...p, name: e.target.value }))}
-                        onKeyDown={e => { if (e.key === 'Enter') createTag(); if (e.key === 'Escape') setNewTag(null) }}
-                        placeholder="Label name…"
-                        className="w-full text-sm bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-900 dark:text-white outline-none focus:border-accent-400 placeholder-gray-300"
-                      />
-                      <div className="flex items-center gap-2">
-                        <ColorDots selected={newTag.color} onChange={c => setNewTag(p => ({ ...p, color: c }))} />
-                        <div className="flex gap-1.5 ml-auto shrink-0">
-                          <button onClick={createTag} className="text-xs px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-700 text-white font-medium transition-all active:scale-95">Add</button>
-                          <button onClick={() => setNewTag(null)} className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all active:scale-95">Cancel</button>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => { setNewTag({ name: '', color: '#7C3AED' }); setEditingTagId(null); setDeletingTagId(null) }}
-                      className="mt-1 w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium text-accent-600 dark:text-accent-400 border border-dashed border-accent-200 dark:border-accent-800 hover:border-accent-400 hover:bg-accent-50 dark:hover:bg-accent-950/20 transition-all active:scale-95"
-                    >
-                      <span className="text-base leading-none">+</span> New Label
-                    </button>
-                  )}
+          {/* Tags */}
+          <section id="settings-tags">
+            <h2 className={h2}><span>Tags <span className="font-medium ml-1">{tags.length}</span></span></h2>
+            <Group>
+              {tags.map(tag => (
+                <div key={tag.id} className="group flex items-center gap-3 px-4 py-2 min-h-[46px] border-b border-gray-100 dark:border-white/[0.06]">
+                  <button type="button" aria-label={`Change colour of ${tag.name}`} title="Change colour"
+                    onClick={() => updateTag(tag, { color: COLORS[(COLORS.indexOf(tag.color) + 1) % COLORS.length] })}
+                    className="w-3.5 h-3.5 rounded-[4px] shrink-0 ring-offset-2 ring-offset-white dark:ring-offset-gray-950 hover:ring-2 ring-gray-300 dark:ring-white/20" style={{ backgroundColor: tag.color }} />
+                  <input value={names[tag.id] ?? tag.name} aria-label="Tag name"
+                    onChange={e => setNames(n => ({ ...n, [tag.id]: e.target.value }))} onBlur={() => commitName(tag)}
+                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setNames(n => { const x = { ...n }; delete x[tag.id]; return x }); e.currentTarget.blur() } }}
+                    className="flex-1 min-w-0 bg-transparent rounded-md px-1 -mx-1 py-1 text-[16px] md:text-[14px] text-gray-900 dark:text-white outline-none focus:bg-gray-50 dark:focus:bg-white/5" />
+                  <span className="text-[12px] text-gray-500 tabular-nums shrink-0">{tagCounts[tag.id] || 0} open</span>
+                  <button type="button" onClick={() => deleteTag(tag)} aria-label={`Delete ${tag.name}`}
+                    className="w-7 h-7 rounded-lg grid place-items-center text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100">
+                    <X size={14} />
+                  </button>
                 </div>
+              ))}
+              <form onSubmit={e => { e.preventDefault(); createTag() }} className="flex items-center gap-3 px-4 py-2 min-h-[46px]">
+                <Plus size={14} className="text-gray-400 shrink-0" />
+                <input value={newTag} onChange={e => setNewTag(e.target.value)} placeholder="New tag" enterKeyHint="done"
+                  className="flex-1 min-w-0 bg-transparent outline-none text-[16px] md:text-[14px] text-gray-900 dark:text-white placeholder-gray-500" />
+              </form>
+            </Group>
+          </section>
+
+          {/* Statuses */}
+          <section id="settings-statuses">
+            <h2 className={h2}>Statuses</h2>
+            <Group className="px-3 py-3"><StatusSettings uid={uid} taskCount={id => statusCounts[id] || 0} /></Group>
+          </section>
+
+          {/* Notifications */}
+          <section id="settings-notifications">
+            <h2 className={h2}>Notifications</h2>
+            <Group>
+              <Row title="Push via ntfy" desc={<>Install the <a href="https://ntfy.sh" target="_blank" rel="noopener noreferrer" className="text-accent-600 dark:text-accent-400 hover:underline">ntfy app</a>, subscribe to your topic and paste it here. Treat it like a password.</>}>
+                {ntfyState === 'ok' && <span className="text-[12px] text-emerald-600 dark:text-emerald-400 shrink-0">✓ Working</span>}
+                {ntfyState === 'saved' && <span className="text-[12px] text-gray-500 shrink-0">Saved</span>}
+              </Row>
+              <form onSubmit={e => { e.preventDefault(); saveNtfy() }} className="flex flex-wrap gap-2 px-4 pb-3.5">
+                <input value={ntfyTopic} onChange={e => { setNtfyTopic(e.target.value); setNtfyState(null) }} placeholder="your-private-topic"
+                  className="flex-1 min-w-[160px] h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900 px-3 text-[16px] md:text-[14px] text-gray-900 dark:text-white outline-none focus:border-accent-400 placeholder-gray-500" />
+                <button type="submit" className={btn}>Save</button>
+                <button type="button" onClick={testNotification} disabled={!ntfyTopic.trim() || testing} className={btn}>{testing ? 'Sending…' : 'Send test'}</button>
+              </form>
+            </Group>
+          </section>
+
+          {/* Account */}
+          <section id="settings-account">
+            <h2 className={h2}>Account</h2>
+            <Group>
+              <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-white/[0.06]">
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-500 to-indigo-500 grid place-items-center text-[13px] font-semibold text-white shrink-0">{session.user.email?.slice(0, 2).toUpperCase()}</div>
+                <div className="min-w-0"><p className="text-[14px] font-medium text-gray-900 dark:text-white truncate">{session.user.email}</p><p className="text-[12.5px] text-gray-500 dark:text-gray-400">Signed in with {provider}</p></div>
               </div>
-            </Card>
+              <Row title="Password" desc={provider === 'Google' ? 'Use email and password as well as Google.' : 'Change the password you sign in with.'}>
+                <button type="button" onClick={() => setPwOpen(o => !o)} className={btn}>{pwOpen ? 'Cancel' : 'Change password'}</button>
+              </Row>
+              {pwOpen && <div className="px-4 pb-4 -mt-1"><PasswordForm email={session.user.email} requireCurrent submitLabel="Save new password" onDone={() => { setPwOpen(false); toast('Password changed') }} /></div>}
+            </Group>
+          </section>
 
-            {/* Notifications */}
-            <Card>
-              <CardHeader icon={Bell} title="Notifications" />
-              <div className="px-5 pt-3 pb-5 space-y-4">
-                <div>
-                  <label className="text-xs font-medium text-gray-500 dark:text-gray-400 block mb-1.5">ntfy.sh Topic</label>
-                  <input
-                    value={ntfyTopic}
-                    onChange={e => setNtfyTopic(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && saveNtfy()}
-                    placeholder="your-private-topic"
-                    className="w-full text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white outline-none focus:border-accent-400 transition-colors placeholder-gray-300 dark:placeholder-gray-600"
-                  />
-                </div>
-
-                <div>
-                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Push Notifications</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-3">Deadline and recurring reminders on your phone, even when TrackU is closed</p>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={saveNtfy}
-                      className="flex-1 text-sm font-medium py-2.5 rounded-xl bg-accent-600 hover:bg-accent-700 text-white transition-all active:scale-95"
-                    >
-                      {ntfySaved ? '✓ Saved' : 'Save'}
-                    </button>
-                    {ntfyTopic.trim() && (
-                      <button
-                        onClick={testNotification}
-                        disabled={testing}
-                        className="flex-1 text-sm font-medium py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all active:scale-95 disabled:opacity-50"
-                      >
-                        {testing ? 'Sending…' : 'Test'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-xs text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-gray-800">
-                  Install the <a href="https://ntfy.sh" target="_blank" rel="noopener noreferrer" className="text-accent-500 hover:underline">ntfy app</a> and subscribe to your topic. Treat it like a password. Reminders follow this device's time zone.
-                </p>
-              </div>
-            </Card>
-          </div>
-
-          {/* Statuses: the Board's columns */}
-          <Card>
-            <CardHeader icon={Columns3} title="Statuses" />
-            <div className="px-5 pt-3 pb-5">
-              <StatusSettings uid={session.user.id} taskCount={id => statusCounts[id] || 0} />
-            </div>
-          </Card>
-
-          {/* ── Row 3: Account + Danger Zone ── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-
-            <Card>
-              <CardHeader icon={User} title="Account" />
-              <div className="px-5 pt-3 pb-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-400 to-accent-500 flex items-center justify-center text-sm font-bold text-white shrink-0">
-                    {session.user.email?.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">Email Address</p>
-                    <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">{session.user.email}</p>
-                  </div>
-                </div>
-                {/* Password: Google-only accounts can add one, so email + password signs in too. */}
-                <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Password</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-3">
-                    Change the password for signing in with your email. Google sign-in keeps working too.
-                  </p>
-                  <PasswordForm email={session.user.email} requireCurrent submitLabel="Save new password" />
-                </div>
-                <button
-                  onClick={handleSignOut}
-                  disabled={signingOut}
-                  className="mt-4 w-full flex items-center justify-center gap-2 text-sm font-medium py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all active:scale-95 disabled:opacity-50"
-                >
-                  <LogOut size={14} strokeWidth={2} />
-                  {signingOut ? 'Signing out…' : 'Sign out'}
-                </button>
-              </div>
-            </Card>
-
-            <Card className="border-red-200 dark:border-red-900/40">
-              <CardHeader icon={AlertTriangle} title="Danger Zone" color="text-red-500" />
-              <div className="px-5 pt-3 pb-5 space-y-3">
-                <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                  Permanently delete your account and all workspace data. This cannot be undone.
-                </p>
-                <button
-                  onClick={async () => {
-                    if (await dialog.confirm({ title: 'Delete your account?', message: 'Your account and all tasks, notes and settings are permanently deleted. This can’t be undone.', confirmLabel: 'Delete account', danger: true })) {
-                      supabase.rpc('delete_user').then(({ error }) => {
-                        if (error) { toast("Couldn't delete your account — nothing was removed. Try again.", { tone: 'error' }); return }
-                        clearAppStorage()
-                        supabase.auth.signOut()
-                      })
-                    }
-                  }}
-                  className="w-full text-sm font-medium py-2.5 rounded-xl border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all active:scale-95"
-                >
-                  Delete Account
-                </button>
-              </div>
-            </Card>
-
-          </div>
+          {/* Danger zone */}
+          <section>
+            <h2 className={clsx(h2, '!text-red-600 dark:!text-red-400')}>Danger zone</h2>
+            <Group className="!border-red-200 dark:!border-red-500/25">
+              <Row title="Sign out" desc="Signs you out on this device. Your tasks stay safe.">
+                <button type="button" onClick={signOut} disabled={signingOut}
+                  className="h-8 px-3.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-meta font-semibold shrink-0 disabled:opacity-60 active:scale-[0.98]">{signingOut ? 'Signing out…' : 'Sign out'}</button>
+              </Row>
+            </Group>
+          </section>
         </div>
       </div>
     </div>

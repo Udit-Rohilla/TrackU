@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Settings prototype</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e4e4e7; padding: 20px; -webkit-font-smoothing: antialiased }
+button, input, select { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.55 system-ui; color: #555; margin: 0 0 12px 2px; max-width: 1300px }
+.bar { margin-bottom: 14px; display: flex; gap: 8px } .bar button { font: 600 12px system-ui; padding: 6px 10px; border-radius: 8px; background: #fff; border: 1px solid #ccc } .bar .on { background: #111; color: #fff }
+.stage { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start } .label { font: 600 12px system-ui; color: #777; margin-bottom: 8px }
+.light { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --hover:#f2f2f5; --acc:#9333ea; --red:#dc2626; --pill:#111; --pillt:#fff; --field:#fff }
+.dark { --ink:#f4f4f5; --ink2:#d4d4d8; --mute:#91919b; --line:#27272a; --bg:#09090b; --soft:#111113; --hover:#1f1f23; --acc:#c084fc; --red:#f87171; --pill:#fff; --pillt:#111; --field:#18181b }
+.app { background: var(--bg); color: var(--ink); border-radius: 14px; overflow: hidden; position: relative; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); display: flex; flex-direction: column }
+.desk { width: 1180px; height: 800px } .phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111 }
+.hd { height: 56px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 24px; flex-shrink: 0 } .hd h1 { font-size: 17px; font-weight: 620 }
+.phone .hd { height: auto; padding: 54px 18px 8px; border: 0 } .phone .hd h1 { font-size: 26px; font-weight: 650; letter-spacing: -.02em }
+.jump { display: flex; gap: 6px; padding: 10px 24px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; background: color-mix(in srgb, var(--bg) 94%, transparent); position: sticky; top: 0; z-index: 2 } .phone .jump { padding: 4px 16px 10px }
+.jump button { height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; color: var(--ink2); white-space: nowrap } .jump .on { background: var(--pill); color: var(--pillt); border-color: var(--pill) }
+.scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth } .wrap { max-width: 1040px; margin: 0 auto; padding: 4px 32px 80px } .phone .wrap { padding: 0 16px 140px }
+.desk .sec { display: grid; grid-template-columns: 260px 1fr; gap: 40px; padding: 28px 0; border-bottom: 1px solid var(--line) } .desk .sec:last-child { border: 0 }
+.desk .sec h2 { font-size: 15px; font-weight: 620; color: var(--ink); padding: 0; display: block } .desk .sec h2 small { display: block; font-size: 12.5px; font-weight: 400; color: var(--mute); margin-top: 6px; line-height: 1.5 } .desk .sec h2 button { display: inline-block; margin-top: 10px; font-size: 13px }
+.phone .sec h2 small { display: none } .sec.danger .grp { border-color: color-mix(in srgb, var(--red) 30%, transparent) } .sec.danger h2 { color: var(--red) }
+.sec { padding-top: 22px } .sec h2 { font-size: 12.5px; font-weight: 600; color: var(--mute); padding: 0 4px 8px; display: flex; justify-content: space-between; align-items: baseline } .sec h2 button { color: var(--acc); font-weight: 550 }
+.grp { border: 1px solid var(--line); border-radius: 14px; overflow: hidden }
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 52px } .row:last-child { border: 0 } .phone .row { padding: 12px 14px }
+.row .tx { flex: 1; min-width: 0 } .row .t { font-size: 14px; font-weight: 500 } .row .d { font-size: 12.5px; color: var(--mute); margin-top: 2px; line-height: 1.4 }
+.seg { display: inline-flex; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; padding: 2px; height: 32px; flex-shrink: 0 } .seg button { padding: 0 11px; border-radius: 7px; font-size: 12.5px; color: var(--mute) } .seg .on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12) }
+.sel { height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font-size: 13px; color: var(--ink2); background: var(--field) }
+.btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--ink2); flex-shrink: 0; white-space: nowrap } .btn:hover { background: var(--hover) } .btn.pri { background: var(--pill); color: var(--pillt); border-color: var(--pill) } .btn.red { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent) }
+.chev { color: var(--mute); font-size: 15px }
+.tg { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px } .tg:last-child { border: 0 } .tg .dot { width: 12px; height: 12px; border-radius: 4px; background: var(--c); flex-shrink: 0; cursor: pointer } .tg .n { flex: 1 } .tg .c { font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums } .tg .x { color: var(--mute); width: 26px; height: 26px; border-radius: 7px; opacity: .0 } .tg:hover .x, .phone .tg .x { opacity: 1 } .tg .x:hover { background: var(--hover); color: var(--red) } .tg .grip { color: var(--mute); font-size: 11px; cursor: grab }
+.tg input { flex: 1; font-size: 14px } .tg input::placeholder { color: var(--mute) }
+.st { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px } .st:last-child { border: 0 } .st .ic { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--c) } .st .ic.f { background: var(--c) } .st .n { flex: 1 } .st .ty { font-size: 12px; color: var(--mute) }
+.field { display: flex; gap: 8px; padding: 0 16px 14px } .field input { flex: 1; height: 36px; border: 1px solid var(--line); border-radius: 9px; padding: 0 11px; font-size: 14px; background: var(--field) } .field input::placeholder { color: var(--mute) }
+.av { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 13px; flex-shrink: 0 }
+.ok { font-size: 12px; color: #059669 } .dark .ok { color: #6ee7b7 }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px 26px; font-size: 10.5px; color: var(--mute); text-align: center; z-index: 3 }
+.tabbar .on { color: var(--acc); font-weight: 600 } .tabbar .plus { width: 46px; height: 46px; border-radius: 15px; background: var(--pill); color: var(--pillt); font-size: 24px; display: grid; place-items: center; margin: -4px auto 0 }
+.tabbar span { display: flex; flex-direction: column; gap: 3px; align-items: center } .tabbar span::before { content: ''; width: 20px; height: 20px; border-radius: 6px; background: currentColor; opacity: .25 } .tabbar .p::before { display: none }
+</style>
+</head>
+<body>
+<p class="hint"><b>Settings v2.</b> <b>Desktop</b> uses the full width with no sidebar: each section is a row, with its title and a one-line description on the left (260 px) and its settings on the right. <b>Danger zone</b> has only <b>Sign out</b>, in red (Clear local data is gone). Account and Danger zone share the <b>Account</b> chip, and Danger shows as its own red-bordered block at the end. The last chip now lights up when you reach the bottom (phone fix). <br>Older notes: <b>grouped rows</b> (label and description on the left, the control on the right), like iOS Settings and Linear. <b>Jump chips</b> at the top (General · Tags · Statuses · Notifications · Account) scroll to each section and highlight as you scroll. <b>General</b>: Theme as a segmented control, default Board tag, week starts on. <b>Tags</b>: one list with a colour dot (click to change colour), inline rename, open-task count, drag to reorder, × to delete, + New tag at the bottom. <b>Statuses</b>: the same inline manager as now, in this style. <b>Notifications</b>: ntfy topic + Send test, with a ✓ once it works. <b>Account</b>: your email and sign-in method, Change password (same safe flow), Sign out. <b>Danger zone</b> is plain red buttons at the end. Phone: the same groups as inset lists, with the jump chips under the title.</p>
+<div class="bar"><button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></div>
+<div class="stage">
+  <div><div class="label">Desktop</div><div class="app desk light" id="desk"></div></div>
+  <div><div class="label">iPhone</div><div class="app phone light" id="phone"></div></div>
+</div>
+<script>
+let theme = 'system', tags = [['Work', '#059669', 12], ['TrackU', '#7c3aed', 8], ['Personal', '#2563eb', 5], ['Health', '#e11d48', 2]], tested = false, active = 'general'
+const COLORS = ['#7c3aed', '#059669', '#2563eb', '#d97706', '#e11d48', '#0891b2', '#65a30d', '#71717a']
+const SECS = [['general', 'General'], ['tags', 'Tags'], ['statuses', 'Statuses'], ['notifications', 'Notifications'], ['account', 'Account']]
+function view(phone) {
+  return `<div class="hd"><h1>Settings</h1></div>
+  <div class="scroll"><div class="jump">${SECS.map(([id, l]) => `<button class="${active === id ? 'on' : ''}" data-jump="${id}">${l}</button>`).join('')}</div><div class="wrap">
+    <div class="sec" id="${phone ? 'p' : 'd'}-general"><h2>General<small>How TrackU looks and opens.</small></h2><div class="grp">
+      <div class="row"><div class="tx"><div class="t">Theme</div><div class="d">System follows your device.</div></div><span class="seg">${['light', 'dark', 'system'].map(t => `<button class="${theme === t ? 'on' : ''}" data-th="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</span></div>
+      <div class="row"><div class="tx"><div class="t">Board opens on</div><div class="d">Which tag the Board shows first.</div></div><select class="sel"><option>All tasks</option>${tags.map(t => `<option>${t[0]}</option>`).join('')}</select></div>
+      <div class="row"><div class="tx"><div class="t">Week starts on</div><div class="d">Calendar and Stats.</div></div><span class="seg"><button class="on">Sun</button><button>Mon</button></span></div>
+    </div></div>
+    <div class="sec" id="${phone ? 'p' : 'd'}-tags"><h2>Tags <span style="font-weight:500;color:var(--mute)">${tags.length}</span><small>Group tasks across the Board, Today and Calendar. Drag to reorder.</small></h2><div class="grp">
+      ${tags.map(([n, c, k], i) => `<div class="tg" style="--c:${c}">${phone ? '' : '<span class="grip">⋮⋮</span>'}<span class="dot" data-color="${i}" title="Change colour"></span><span class="n" contenteditable="true">${n}</span><span class="c">${k} open</span><button class="x" data-del="${i}" title="Delete">✕</button></div>`).join('')}
+      <div class="tg"><span style="width:12px;color:var(--mute);text-align:center">＋</span><input placeholder="New tag" data-newtag /></div></div></div>
+    <div class="sec" id="${phone ? 'p' : 'd'}-statuses"><h2>Statuses<small>The columns on your Board. Each has a type that tells TrackU what it means.</small><button>＋ Add status</button></h2><div class="grp">
+      ${[['Not started', '#8b8b98', 'Not started', 0], ['In progress', '#eab308', 'Started · runs the timer', 0], ['On hold', '#f97316', 'Started', 0], ['Done', '#9333ea', 'Completed', 1]].map(([n, c, t, f]) => `<div class="st" style="--c:${c}">${phone ? '' : '<span class="grip" style="color:var(--mute);font-size:11px">⋮⋮</span>'}<span class="ic ${f ? 'f' : ''}"></span><span class="n">${n}</span><span class="ty">${t}</span></div>`).join('')}</div></div>
+    <div class="sec" id="${phone ? 'p' : 'd'}-notifications"><h2>Notifications<small>Reminders and due-date nudges on your phone.</small></h2><div class="grp">
+      <div class="row"><div class="tx"><div class="t">Push via ntfy</div><div class="d">Install the ntfy app, subscribe to your topic, paste it here.</div></div>${tested ? '<span class="ok">✓ Working</span>' : ''}</div>
+      <div class="field"><input value="tracku-udit-7f3k" /><button class="btn">Save</button><button class="btn" data-test>Send test</button></div></div></div>
+    <div class="sec" id="${phone ? 'p' : 'd'}-account"><h2>Account<small>How you sign in.</small></h2><div class="grp">
+      <div class="row"><span class="av">UR</span><div class="tx"><div class="t">udit@example.com</div><div class="d">Signed in with Google</div></div></div>
+      <div class="row"><div class="tx"><div class="t">Password</div><div class="d">Use email and password as well as Google.</div></div><button class="btn">Change password</button></div>
+</div></div>
+    <div class="sec danger"><h2>Danger zone<small>Actions that end your session.</small></h2><div class="grp">
+      <div class="row"><div class="tx"><div class="t">Sign out</div><div class="d">Signs you out on this device. Your tasks stay safe.</div></div><button class="btn red">Sign out</button></div></div></div>
+  </div></div>
+  ${phone ? '<div class="tabbar"><span>Today</span><span>Board</span><span class="p"><b class="plus">+</b></span><span>Calendar</span><span class="on">More</span></div>' : ''}`
+}
+function render() { desk.innerHTML = view(false); phone.innerHTML = view(true); bindScroll() }
+function bindScroll() {
+  document.querySelectorAll('.scroll').forEach(sc => sc.onscroll = () => {
+    const pre = sc.closest('#phone') ? 'p' : 'd'; let cur = 'general'
+    SECS.forEach(([id]) => { const el = sc.querySelector('#' + pre + '-' + id); if (el && el.offsetTop - sc.scrollTop < 120) cur = id })
+    if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 8) cur = SECS.at(-1)[0]
+    sc.querySelectorAll('[data-jump]').forEach(b => b.classList.toggle('on', b.dataset.jump === cur))
+  })
+}
+document.addEventListener('click', e => {
+  const t = e.target
+  if (t.closest('[data-theme]')) { const th = t.closest('[data-theme]').dataset.theme; document.querySelectorAll('.app').forEach(a => { a.classList.remove('light', 'dark'); a.classList.add(th) }); document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === th)); return }
+  if (t.closest('[data-jump]')) { const id = t.closest('[data-jump]').dataset.jump, sc = t.closest('.scroll'), pre = t.closest('#phone') ? 'p' : 'd'; sc.scrollTop = sc.querySelector('#' + pre + '-' + id).offsetTop - 50; return }
+  if (t.closest('[data-th]')) { theme = t.closest('[data-th]').dataset.th; return render() }
+  if (t.closest('[data-del]')) { tags.splice(+t.closest('[data-del]').dataset.del, 1); return render() }
+  if (t.closest('[data-color]')) { const i = +t.closest('[data-color]').dataset.color; tags[i][1] = COLORS[(COLORS.indexOf(tags[i][1]) + 1) % COLORS.length]; return render() }
+  if (t.closest('[data-test]')) { tested = true; return render() }
+})
+document.addEventListener('keydown', e => { if (e.target.matches('[data-newtag]') && e.key === 'Enter' && e.target.value.trim()) { tags.push([e.target.value.trim(), COLORS[tags.length % COLORS.length], 0]); render() } })
+render()
+</script>
+</body>
+</html>

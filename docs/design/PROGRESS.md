@@ -71,3 +71,9 @@
 ## 1 Dec 2026 — Stats (built, uncommitted)
 - Prototype `prototypes/stats.html` approved. `pages/DashboardPage.jsx` rewritten: period switch (Week · Month · 3 months, remembered), 4 KPIs vs the previous period (tasks done excl. routines and canceled, time tracked from time_logs clipped to the period, routine hit rate from routineLog, on-time % for tasks with a deadline) with sparklines, insights (best day, slipping routine, overdue pile), done per day/week (tasks + routine completions, hover tooltip), time by tag, routines (rate + last 12 runs), where the time went (top 5 by tracked time). Quick links / action items removed.
 - Verified (harness): desktop light (week), phone dark (month), no overflow at 375 px. Build OK, lint 12. Not verified: real data, real iPhone.
+
+## 1 Dec 2026 — Settings (built, uncommitted)
+- Udit picked the first draft (single column) after reviewing 4 desktop variations (`prototypes/settings-variants.html`), with changes: Danger zone = Sign out only (red, with confirm); Clear local data / Delete account removed; Account + Danger share the Account chip; last chip lights at the bottom, active chip scrolls into view, extra bottom padding on phone.
+- `pages/SettingsPage.jsx`: 680 px column of grouped rows, sticky jump chips with scroll-spy. General (theme segmented, Board opens on, Week starts on), Tags (colour dot cycles colours, inline rename, open-task count, delete with confirm, inline new tag), Statuses (existing manager in a group), Notifications (ntfy topic, Save, Send test → ✓ Working), Account (email, sign-in method, Change password opens the existing safe PasswordForm), Danger zone.
+- Week starts on (`lib/weekStart.js`) wired into Calendar week/month grids and ranges.
+- Verified (harness): desktop light, phone dark scrolled to bottom (Account active + visible, Danger reachable), no overflow. Build OK, lint 11. Not verified: real data writes, real iPhone.

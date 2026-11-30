@@ -3,6 +3,7 @@ import { format, isSameDay, startOfDay, startOfWeek, startOfMonth, addDays } fro
 import clsx from 'clsx'
 import { Plus, Repeat, ChevronDown } from 'lucide-react'
 import { getDayData } from '../../hooks/useCalendarData'
+import { weekOpts } from '../../lib/weekStart'
 import { StatusIcon } from '../board/StatusMenu'
 import { statusIdOf } from '../../lib/statuses'
 
@@ -46,7 +47,7 @@ function RoutineLine({ routines, statuses, onOpen, compact }) {
   )
 }
 
-const weekDays = date => { const s = startOfWeek(date); return Array.from({ length: 7 }, (_, i) => addDays(s, i)) }
+const weekDays = date => { const s = startOfWeek(date, weekOpts()); return Array.from({ length: 7 }, (_, i) => addDays(s, i)) }
 
 // Status shown for an entry: completed/history → done, else the task's own status.
 function statusFor(task, type, statuses) {
@@ -145,12 +146,13 @@ export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen, fo
 
 export function MonthGrid({ date, tasks, selected, onSelect, phone, fold = true }) {
   const today = startOfDay(new Date())
-  const start = startOfWeek(startOfMonth(date))
-  const weeks = Math.ceil((addDays(startOfMonth(date), 0).getDay() + new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()) / 7)
+  const ws = weekOpts().weekStartsOn
+  const start = startOfWeek(startOfMonth(date), { weekStartsOn: ws })
+  const weeks = Math.ceil(((startOfMonth(date).getDay() - ws + 7) % 7 + new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()) / 7)
   const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
   return (
     <div className={clsx('grid grid-cols-[repeat(7,minmax(0,1fr))]', phone ? 'px-2.5 pb-2' : 'flex-1 min-w-0 min-h-0')} style={phone ? undefined : { gridTemplateRows: `28px repeat(${weeks}, minmax(0, 1fr))` }}>
-      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => (
+      {['S', 'M', 'T', 'W', 'T', 'F', 'S', 'S', 'M', 'T', 'W', 'T', 'F', 'S'].slice(ws, ws + 7).map((w, i) => (
         <div key={i} className={clsx('text-[11.5px] text-gray-500 dark:text-gray-400', phone ? 'text-center pb-1' : 'px-2.5 py-1.5 border-b border-gray-100 dark:border-white/[0.06]')}>
           {phone ? w : format(addDays(start, i), 'EEE')}
         </div>

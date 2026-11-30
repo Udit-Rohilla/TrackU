@@ -3,6 +3,7 @@ import { format, addMonths, subMonths, addWeeks, subWeeks, startOfWeek, endOfWee
 import clsx from 'clsx'
 import { Check, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { useIsDesktop } from '../hooks/useMediaQuery'
+import { weekOpts } from '../lib/weekStart'
 import { supabase } from '../lib/supabase'
 import { useCalendarData } from '../hooks/useCalendarData'
 import { useStatuses } from '../hooks/useStatuses'
@@ -69,7 +70,7 @@ export default function CalendarPage({ session }) {
     if (data) handleTaskUpdate(data)
   }
 
-  const range = view === 'month' ? format(anchor, 'MMMM yyyy') : `${format(startOfWeek(anchor), 'MMM d')} – ${format(endOfWeek(anchor), 'MMM d, yyyy')}`
+  const range = view === 'month' ? format(anchor, 'MMMM yyyy') : `${format(startOfWeek(anchor, weekOpts()), 'MMM d')} – ${format(endOfWeek(anchor, weekOpts()), 'MMM d, yyyy')}`
   const displayActive = recurringFilter !== 'all' || statusFilter !== 'all' || !fold
   const newTask = () => { setSelected(s => s || startOfDay(new Date())); requestAnimationFrame(() => document.querySelector('[data-cal-add] input, label input[placeholder^="Add a task for"]')?.focus()) }
 
@@ -165,16 +166,16 @@ export default function CalendarPage({ session }) {
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-[24px] font-[650] tracking-[-0.02em] text-gray-900 dark:text-white leading-tight">{format(anchor, 'MMMM')}</h1>
-            <p className="text-[12.5px] text-gray-500 dark:text-gray-400 tabular-nums">{view === 'month' ? format(anchor, 'yyyy') : `Week of ${format(startOfWeek(anchor), 'MMM d')}`}</p>
+            <p className="text-[12.5px] text-gray-500 dark:text-gray-400 tabular-nums">{view === 'month' ? format(anchor, 'yyyy') : `Week of ${format(startOfWeek(anchor, weekOpts()), 'MMM d')}`}</p>
           </div>
           {nav}
         </div>
         <div className="flex items-center gap-2">{seg}<div className="flex-1 min-w-0">{chips}</div></div>
       </div>
       <div className="flex-1 overflow-y-auto border-t border-gray-100 dark:border-white/[0.06] pb-28">
-        <SwipePager className="min-h-full" pageKey={view + format(view === 'week' ? startOfWeek(anchor) : anchor, 'yyyy-MM')+ (view === 'week' ? format(startOfWeek(anchor), 'dd') : '')} dirRef={pageDir} onNext={() => step(1)} onPrev={() => step(-1)}>
+        <SwipePager className="min-h-full" pageKey={view + format(view === 'week' ? startOfWeek(anchor, weekOpts()) : anchor, 'yyyy-MM')+ (view === 'week' ? format(startOfWeek(anchor, weekOpts()), 'dd') : '')} dirRef={pageDir} onNext={() => step(1)} onPrev={() => step(-1)}>
           {view === 'week'
-            ? <PhoneWeek fold={fold} key={format(startOfWeek(anchor), 'yyyy-MM-dd')} date={anchor} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
+            ? <PhoneWeek fold={fold} key={format(startOfWeek(anchor, weekOpts()), 'yyyy-MM-dd')} date={anchor} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
             : (
               <div className="pt-2">
                 <MonthGrid fold={fold} date={anchor} tasks={filtered} selected={selected} onSelect={select} phone />
