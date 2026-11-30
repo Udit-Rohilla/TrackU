@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { format, isSameDay, startOfDay, startOfWeek, startOfMonth, addDays } from 'date-fns'
 import clsx from 'clsx'
-import { Plus, Repeat } from 'lucide-react'
+import { Plus, Repeat, ChevronDown } from 'lucide-react'
 import { getDayData } from '../../hooks/useCalendarData'
 import { StatusIcon } from '../board/StatusMenu'
 import { statusIdOf } from '../../lib/statuses'
@@ -17,6 +17,33 @@ function dayEntries(day, tasks) {
     ...recurring.map(t => ({ task: t, type: 'recurring' })),
     ...completed.map(t => ({ task: t, type: 'completed' })),
   ]
+}
+
+// Routines (recurring) fold into one line per day so they don't drown one-off tasks.
+const isRoutine = e => e.type === 'recurring' || (e.type === 'completed' && (e.task._isHistory || e.task.is_recurring))
+function split(list, fold) {
+  if (!fold) return { tasks: list, routines: [] }
+  return { tasks: list.filter(e => !isRoutine(e)), routines: list.filter(isRoutine) }
+}
+
+function RoutineLine({ routines, statuses, onOpen, compact }) {
+  const [open, setOpen] = useState(false)
+  if (!routines.length) return null
+  const done = routines.filter(e => e.type === 'completed').length
+  return (
+    <div onClick={e => e.stopPropagation()}>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+        className={clsx('w-full flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] text-gray-700 dark:text-gray-200 tabular-nums',
+          compact ? 'px-1.5 py-1 text-[11.5px]' : 'px-2.5 py-1.5 text-[12.5px] my-1')}>
+        <Repeat size={compact ? 11 : 12} className="shrink-0 text-gray-500" />
+        <span className="shrink-0">{routines.length}{compact ? '' : routines.length === 1 ? ' routine' : ' routines'}</span>
+        <span className="flex-1 h-[3px] rounded-full bg-gray-200 dark:bg-white/10 overflow-hidden min-w-[12px]"><i className="block h-full bg-accent-600 dark:bg-accent-400" style={{ width: `${done / routines.length * 100}%` }} /></span>
+        <span className="shrink-0 text-gray-500">{done}/{routines.length}</span>
+        <ChevronDown size={12} className={clsx('shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && <div className={compact ? 'space-y-0.5 mt-0.5' : ''}>{routines.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} compact={compact} />)}</div>}
+    </div>
+  )
 }
 
 const weekDays = date => { const s = startOfWeek(date); return Array.from({ length: 7 }, (_, i) => addDays(s, i)) }
@@ -89,7 +116,7 @@ export function QuickAdd({ day, onAdd, className }) {
 }
 
 // ── Desktop ──────────────────────────────────────────────────────────────────
-export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen }) {
+export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen, fold = true }) {
   const today = startOfDay(new Date())
   return (
     <div className="flex-1 min-w-0 grid grid-cols-[repeat(7,minmax(0,1fr))] min-h-0">
@@ -104,7 +131,10 @@ export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen }) 
               <b className={clsx('w-[26px] h-[26px] inline-grid place-items-center rounded-full text-[15px] font-semibold', isT ? 'bg-accent-600 text-white' : 'text-gray-900 dark:text-white')}>{format(day, 'd')}</b>
             </div>
             <div className="flex-1 overflow-y-auto px-1.5 pb-2 space-y-0.5" onClick={e => e.target.closest('button') && e.stopPropagation()}>
-              {list.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} compact />)}
+              {(() => { const g = split(list, fold); return <>
+                <RoutineLine routines={g.routines} statuses={statuses} onOpen={onOpen} compact />
+                {g.tasks.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} compact />)}
+              </> })()}
             </div>
           </div>
         )
@@ -113,7 +143,7 @@ export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen }) 
   )
 }
 
-export function MonthGrid({ date, tasks, selected, onSelect, phone }) {
+export function MonthGrid({ date, tasks, selected, onSelect, phone, fold = true }) {
   const today = startOfDay(new Date())
   const start = startOfWeek(startOfMonth(date))
   const weeks = Math.ceil((addDays(startOfMonth(date), 0).getDay() + new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()) / 7)
@@ -126,7 +156,7 @@ export function MonthGrid({ date, tasks, selected, onSelect, phone }) {
         </div>
       ))}
       {days.map(day => {
-        const list = dayEntries(day, tasks), out = day.getMonth() !== date.getMonth()
+        const all = dayEntries(day, tasks), { tasks: list, routines } = split(all, fold), out = day.getMonth() !== date.getMonth()
         const isT = isSameDay(day, today), isSel = selected && isSameDay(day, selected)
         if (phone) return (
           <button key={day.toISOString()} type="button" onClick={() => onSelect(day)} className="flex flex-col items-center gap-[3px] py-1">
@@ -134,7 +164,7 @@ export function MonthGrid({ date, tasks, selected, onSelect, phone }) {
               isSel ? (isT ? 'bg-accent-600 text-white' : 'bg-gray-900 text-white dark:bg-white dark:text-gray-900') : isT ? 'text-accent-600 dark:text-accent-400' : out ? 'text-gray-400 dark:text-gray-600' : 'text-gray-900 dark:text-white')}>
               {format(day, 'd')}
             </b>
-            <span className="flex gap-0.5 h-1">{list.slice(0, 3).map(e => <i key={e.type + e.task.id} className={clsx('w-1 h-1 rounded-full', e.type === 'overdue' ? 'bg-red-500' : 'bg-gray-400 dark:bg-gray-500')} />)}</span>
+            <span className="flex gap-0.5 h-1">{(list.length ? list : routines.slice(0, 1)).slice(0, 3).map(e => <i key={e.type + e.task.id} className={clsx('w-1 h-1 rounded-full', e.type === 'overdue' ? 'bg-red-500' : 'bg-gray-400 dark:bg-gray-500')} />)}</span>
           </button>
         )
         return (
@@ -149,6 +179,7 @@ export function MonthGrid({ date, tasks, selected, onSelect, phone }) {
               </span>
             ))}
             {list.length > 3 && <span className="text-[11px] text-gray-500 px-0.5">+{list.length - 3} more</span>}
+            {routines.length > 0 && <span className="mt-auto flex items-center gap-1 text-[11px] text-gray-500 px-0.5 tabular-nums"><Repeat size={10} />{routines.filter(e => e.type === 'completed').length}/{routines.length}</span>}
           </div>
         )
       })}
@@ -157,8 +188,9 @@ export function MonthGrid({ date, tasks, selected, onSelect, phone }) {
 }
 
 // The chosen day's list (desktop right panel; phone below the month grid).
-export function DayList({ day, tasks, statuses, onOpen, onAdd, header = true }) {
-  const list = dayEntries(day, tasks)
+export function DayList({ day, tasks, statuses, onOpen, onAdd, header = true, fold = true }) {
+  const all = dayEntries(day, tasks)
+  const { tasks: list, routines } = split(all, fold)
   const open = list.filter(e => e.type !== 'completed').length
   return (
     <div className="flex flex-col min-h-0">
@@ -169,6 +201,7 @@ export function DayList({ day, tasks, statuses, onOpen, onAdd, header = true }) 
         </div>
       )}
       <div className="px-2.5 overflow-y-auto">
+        <RoutineLine routines={routines} statuses={statuses} onOpen={onOpen} />
         {list.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} />)}
         <QuickAdd day={day} onAdd={onAdd} />
       </div>
@@ -180,7 +213,7 @@ export function DayList({ day, tasks, statuses, onOpen, onAdd, header = true }) 
 // One band per day with the big weekday name (kept from the original), now with
 // Ledger rows, an open/overdue summary when folded, and today marked in purple.
 // Today and any day with overdue work start open; past empty days stay quiet.
-export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd }) {
+export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd, fold = true }) {
   const today = startOfDay(new Date())
   const days = weekDays(date)
   const [open, setOpen] = useState(() => new Set(days.map((d, i) => isSameDay(d, today) ? i : -1).filter(i => i >= 0)))
@@ -188,7 +221,7 @@ export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd }) {
   return (
     <div className="pb-4">
       {days.map((day, i) => {
-        const list = dayEntries(day, tasks)
+        const { tasks: list, routines } = split(dayEntries(day, tasks), fold)
         const isT = isSameDay(day, today), past = day < today, isOpen = open.has(i)
         const late = list.filter(e => e.type === 'overdue').length
         const doneN = list.filter(e => e.type === 'completed').length
@@ -209,12 +242,14 @@ export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd }) {
               <div className="flex items-center gap-2 mb-0.5 shrink-0 text-[12px] tabular-nums">
                 {late > 0 && <span className="px-1.5 h-5 inline-flex items-center rounded-full bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300 font-medium">{late} overdue</span>}
                 {list.length > 0 && <span className="text-gray-500 dark:text-gray-400">{openN ? `${openN} open` : `${doneN} done`}</span>}
+                {routines.length > 0 && <span className="inline-flex items-center gap-1 text-gray-500 dark:text-gray-400"><Repeat size={11} />{routines.filter(e => e.type === 'completed').length}/{routines.length}</span>}
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
                   className={clsx('text-gray-400 transition-transform duration-200', isOpen && 'rotate-180')}><polyline points="6 9 12 15 18 9" /></svg>
               </div>
             </button>
             {isOpen && (
               <div className="px-3.5 pb-3 animate-fade-up">
+                <RoutineLine routines={routines} statuses={statuses} onOpen={onOpen} />
                 {list.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} />)}
                 <QuickAdd day={day} onAdd={onAdd} />
               </div>

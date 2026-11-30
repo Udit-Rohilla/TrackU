@@ -59,3 +59,11 @@
 - List: date groups (Pinned · Today · Yesterday · Previous 7 days · Earlier) when sorted by last edited; rows = title, 2-line preview, time · folder.
 - Phone: Notes home with search (searches all notes), pinned cards, Library and Folders as grouped lists, floating New note button (home + list); back button reads "Notes".
 - Verified (harness): desktop light (two panes, switcher picks + closes, ⌘\ toggles), phone dark (home, list), no overflow at 375 px. Build + lint OK. Not verified: real data, real iPhone.
+
+## 1 Dec 2026 — Routines v2 (built, uncommitted)
+- Prototype `prototypes/routines-v2.html` approved (Udit: logs in the same task window as Board; calm the calendar).
+- `lib/routineLog.js`: per-occurrence log from schedule + recurring_history (was_completed true = done, false = missed-with-comment), completion windows (a late weekly completion fills its occurrence), last-7 runs, rate, week rate, setRun (mark done/missed/comment any date), completeToday (+ undo). No SQL needed: recurring_history already has note + was_completed and RLS FOR ALL.
+- Routines page: summary tiles (today ring, best streak, this week %), frequency chips, sections Overdue · Due today · Done today · Coming up, rows with schedule/time/🔥/last-or-next + last-7 squares, tick → check-pop → "Add a note?" (Save/Skip) + Undo toast, inline add with frequency. Old RecurringCard/RecurringColumn removed.
+- Task window: RoutineHistory for recurring tasks — 12-week strip (done/missed/not due, amber ring = comment, click to focus a day), streak · done/due · rate, per-date entries with Comment / Mark done / Mark missed, "Show N more". Today's done goes through the normal completion (streak).
+- Calendar: routines fold into one line per day ("↻ n routines", progress, expand) in week columns, day panel, phone week bands (n/n in the folded summary), month cells (↻ done/total). Display → "Fold routines into one line" (on by default).
+- Verified (harness, stub extended with history + write echo): Routines desktop light + phone dark, squares/rate from history, tick → note → Done today, task window history (comment on a missed day, then Mark done keeps the comment), calendar week folded. Build OK, lint 12 (≤14). Not verified: real data writes, real iPhone.

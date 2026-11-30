@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Routines v2 prototype</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e4e4e7; padding: 20px; -webkit-font-smoothing: antialiased }
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.55 system-ui; color: #555; margin: 0 0 12px 2px; max-width: 1350px }
+.bar { margin-bottom: 14px; display: flex; gap: 8px } .bar button { font: 600 12px system-ui; padding: 6px 10px; border-radius: 8px; background: #fff; border: 1px solid #ccc } .bar .on { background: #111; color: #fff }
+.stage { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 30px } .label { font: 600 12px system-ui; color: #777; margin-bottom: 8px }
+h2.part { font: 700 15px system-ui; color: #333; margin: 6px 0 10px }
+.light { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --side:#fafafb; --hover:#f2f2f5; --acc:#9333ea; --red:#dc2626; --amber:#d97706; --pill:#111; --pillt:#fff; --dot:#e4e4e7 }
+.dark { --ink:#f4f4f5; --ink2:#d4d4d8; --mute:#91919b; --line:#27272a; --bg:#09090b; --soft:#111113; --side:#0f0f12; --hover:#1f1f23; --acc:#c084fc; --red:#f87171; --amber:#fbbf24; --pill:#fff; --pillt:#111; --dot:#27272a }
+.app { background: var(--bg); color: var(--ink); border-radius: 14px; overflow: hidden; position: relative; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); display: flex; flex-direction: column }
+.desk { width: 1180px; height: 760px } .phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111 }
+.hd { height: 56px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 24px; flex-shrink: 0 } .hd h1 { font-size: 17px; font-weight: 620 } .hd .m { color: var(--mute); font-size: 12.5px } .hd .sp { flex: 1 }
+.phone .hd { height: auto; padding: 54px 18px 10px; border: 0 } .phone .hd h1 { font-size: 26px; font-weight: 650; letter-spacing: -.02em }
+.btn { height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--ink2); display: inline-flex; align-items: center; gap: 6px } .btn.pri { background: var(--pill); color: var(--pillt); border-color: var(--pill) }
+.scroll { flex: 1; overflow-y: auto } .wrap { max-width: 720px; margin: 0 auto; padding: 16px 24px 60px } .phone .wrap { padding: 4px 12px 110px }
+.sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px } .tile { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px } .tile .k { font-size: 11.5px; color: var(--mute) } .tile .v { font-size: 21px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px } .tile .v small { font-size: 13px; color: var(--mute); font-weight: 500 }
+.chips { display: flex; gap: 6px; margin-bottom: 6px; overflow-x: auto; scrollbar-width: none } .chip { height: 28px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; color: var(--ink2); white-space: nowrap } .chip.on { background: var(--pill); color: var(--pillt); border-color: var(--pill) }
+.sh { font-size: 12.5px; font-weight: 600; padding: 14px 4px 6px; color: var(--ink2) } .sh b { color: var(--mute); font-weight: 500; margin-left: 6px } .sh.red { color: var(--red) }
+.rows { border-top: 1px solid var(--line) }
+.row { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: center; padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer } .row:hover { background: var(--hover) }
+.phone .row { grid-template-columns: 26px 1fr; } .phone .row .hist { grid-column: 2; margin-top: 6px }
+.chk { width: 22px; height: 22px; border-radius: 50%; border: 1.8px solid var(--mute) } .row.done .chk { background: var(--acc); border-color: var(--acc) } .row.late .chk { border-color: var(--red) }
+.t { font-size: 14.5px; font-weight: 500 } .row.done .t { color: var(--mute) } .sub { font-size: 12px; color: var(--mute); margin-top: 2px; display: flex; gap: 8px } .sub .late { color: var(--red) } .sub .streak { color: var(--amber); font-weight: 600 }
+.hist { display: flex; gap: 4px; align-items: center } .hist i { width: 10px; height: 10px; border-radius: 3px; background: var(--dot) } .hist i.y { background: var(--acc) } .hist i.n { background: transparent; border: 1.5px solid var(--dot) }
+/* task window (same as Board) */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.28); z-index: 20; display: grid; place-items: center }
+.win { width: 980px; height: 680px; background: var(--bg); border-radius: 14px; box-shadow: 0 40px 80px -30px rgba(0,0,0,.5); display: grid; grid-template-columns: 1fr 260px; overflow: hidden; animation: pop .22s cubic-bezier(.2,.8,.2,1) } @keyframes pop { from { opacity: 0; transform: scale(.97) } }
+.phone .scrim { place-items: end stretch; background: rgba(0,0,0,.35) } .phone .win { width: auto; height: 92%; grid-template-columns: 1fr; border-radius: 18px 18px 0 0; animation: up .32s cubic-bezier(.32,1.1,.5,1) } @keyframes up { from { transform: translateY(100%) } }
+.wm { display: flex; flex-direction: column; min-height: 0 } .wb { height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 26px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--mute) } .wb .sp { flex: 1 } .ib { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--mute) } .ib:hover { background: var(--hover) }
+.phone .wb { padding: 0 14px } .grab { width: 36px; height: 4px; border-radius: 4px; background: var(--line); margin: 8px auto 0 }
+.ws { flex: 1; overflow-y: auto; padding: 20px 26px 28px } .phone .ws { padding: 14px 18px 28px }
+.ws h1 { font-size: 23px; font-weight: 650; letter-spacing: -.02em; margin-bottom: 6px } .rep { font-size: 13px; color: var(--mute); display: flex; gap: 10px; flex-wrap: wrap; align-items: center } .rep b { color: var(--amber) }
+.pchips { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 4px } .pchips span { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink2) }
+.desc { font-size: 14px; color: var(--mute); padding: 12px 0 14px; border-bottom: 1px solid var(--line) }
+.sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-size: 12.5px; font-weight: 600; color: var(--ink2) } .sec .n { color: var(--mute); font-weight: 500 } .sec .sp { flex: 1 } .sec .lk { font-weight: 500; color: var(--mute); font-size: 12px }
+/* history strip: 12 weeks, GitHub-style, compact */
+.strip { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 11px); gap: 3px; justify-content: start; padding: 2px 0 4px }
+.strip i { width: 11px; height: 11px; border-radius: 3px; background: var(--dot); cursor: pointer } .strip i.y { background: var(--acc) } .strip i.n { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--red) 55%, transparent) } .strip i.off { background: transparent } .strip i.c { box-shadow: inset 0 0 0 2px var(--amber) } .strip i.sel { outline: 2px solid var(--ink); outline-offset: 1px }
+.legend { font-size: 11px; color: var(--mute); display: flex; gap: 12px; margin-top: 4px } .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px }
+.stat3 { display: flex; gap: 18px; font-size: 12.5px; color: var(--mute); margin: 8px 0 2px } .stat3 b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums }
+/* activity with completions inline */
+.ev { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: start; font-size: 13.5px } .ev:last-of-type { border: 0 }
+.ev .ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; margin-top: 1px } .ev .ic.y { background: var(--acc); color: #fff } .ev .ic.n { box-shadow: inset 0 0 0 1.5px var(--red); color: var(--red) } .ev .ic.o { width: 6px; height: 6px; background: var(--dot); margin: 6px }
+.ev .w { color: var(--mute); font-size: 12px } .ev b { font-weight: 600 } .ev .acts { display: flex; gap: 10px; opacity: 0; font-size: 12px } .ev:hover .acts, .phone .ev .acts { opacity: 1 } .ev .acts button { color: var(--mute) } .ev .acts button:hover { color: var(--ink) }
+.ev.sel { background: var(--soft); border-radius: 10px; margin: 0 -10px; padding: 9px 10px }
+.cm { background: var(--soft); border-radius: 9px; padding: 7px 10px; margin-top: 6px; color: var(--ink2); font-size: 13px; line-height: 1.45 }
+.cmin { display: flex; gap: 8px; margin-top: 6px; border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px } .cmin input { flex: 1; font-size: 13px } .cmin input::placeholder { color: var(--mute) } .cmin button { color: var(--acc); font-weight: 600; font-size: 12.5px }
+.compose { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; display: flex; gap: 8px; font-size: 13.5px; color: var(--mute) } .compose b { margin-left: auto; color: var(--acc); font-weight: 600 }
+.more { font-size: 12.5px; color: var(--acc); padding: 8px 0 }
+.props { background: var(--side); border-left: 1px solid var(--line); padding: 18px 16px; display: flex; flex-direction: column; gap: 2px; font-size: 13px } .props .k { font-size: 11.5px; color: var(--mute); margin-top: 10px } .props .v { padding: 5px 0; display: flex; gap: 6px; align-items: center }
+.phone .props { display: none }
+.done-btn { margin-top: 14px; height: 36px; border-radius: 9px; background: var(--pill); color: var(--pillt); font-weight: 600; font-size: 13.5px }
+/* calendar before/after */
+.cal { width: 820px; height: 380px } .week { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0 }
+.col { border-right: 1px solid var(--line); padding: 8px 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0 } .col:last-child { border: 0 } .dh { font-size: 12px; color: var(--mute); padding: 2px 4px 6px } .dh b { color: var(--ink); font-size: 14px; margin-left: 4px } .col.today .dh b { background: var(--acc); color: #fff; border-radius: 99px; padding: 1px 6px }
+.it { font-size: 12px; padding: 4px 6px; border-radius: 6px; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .it i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--mute); flex-shrink: 0 } .it.r { color: var(--mute) } .it.r i { border-style: dotted }
+.rchip { font-size: 11.5px; color: var(--ink2); padding: 4px 7px; border-radius: 7px; background: var(--soft); border: 1px solid var(--line); display: flex; gap: 6px; align-items: center; cursor: pointer; margin-bottom: 4px } .rchip .rb { flex: 1; height: 3px; border-radius: 3px; background: var(--dot); overflow: hidden } .rchip .rb i { display: block; height: 100%; background: var(--acc) }
+.rlist { display: flex; flex-direction: column; gap: 1px; margin-top: 2px } .rlist .it { color: var(--ink2) } .rlist .it.ok i { background: var(--acc); border-color: var(--acc) }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+</style>
+</head>
+<body>
+<p class="hint"><b>Routines v2.</b> <b>1 · The same task window as the Board.</b> Click any routine: the task window opens (a sheet on the phone), and its history lives in the writing column where Board tasks show Activity. A <b>12-week strip</b> shows each day as done (purple), missed (red outline) or not due (blank); amber means a comment. Next to it: streak · done/due · rate. Then the <b>Activity</b> list mixes completions with everything else: <i>✓ Done for Mon, Nov 30 · 7:05</i>, <i>✕ Missed Sun, Nov 29</i>, edits and comments. Hover a completion (always visible on the phone) for <b>Comment · Mark missed / Mark done</b>. Click a day in the strip to jump to it in the list. Older entries fold into “Show 30 more”. The right column has Repeat, Time, Streak and the usual properties. <b>2 · Calendar without routine clutter.</b> Today, a daily routine shows on every day of the week and month. After: one-off tasks show as usual, and routines fold into a single line per day (“↻ 3 routines”) with a small progress bar. Click it to expand that day's routines. A toggle in Display can show them in full.</p>
+<div class="bar"><button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></div>
+<h2 class="part">1 · Routines → click a routine (task window)</h2>
+<div class="stage">
+  <div><div class="label">Desktop</div><div class="app desk light" id="desk"></div></div>
+  <div><div class="label">iPhone</div><div class="app phone light" id="phone"></div></div>
+</div>
+<h2 class="part">2 · Calendar week: before vs after</h2>
+<div class="stage">
+  <div><div class="label">Before: routines repeat on every day</div><div class="app cal light" id="before"></div></div>
+  <div><div class="label">After: routines folded into one line per day (click it)</div><div class="app cal light" id="after"></div></div>
+</div>
+<script>
+const R = [
+  { id: 1, t: 'Gym', when: 'Daily · 7:00', sec: 'today', streak: 12, h: 'yyyyyyy', last: 'Yesterday' },
+  { id: 2, t: 'Read 20 pages', when: 'Daily · 22:00', sec: 'today', streak: 4, h: 'nnyyyyy', last: 'Yesterday' },
+  { id: 3, t: 'Water the plants', when: 'Weekly · Sun', sec: 'late', streak: 0, h: 'yynyyyn', last: '9 days ago', due: 'Was due Nov 29' },
+  { id: 4, t: 'Meditate', when: 'Daily · 6:30', sec: 'done', streak: 21, h: 'yyyyyyy', last: 'Today 6:41' },
+  { id: 5, t: 'Weekly review', when: 'Weekly · Fri', sec: 'up', streak: 6, h: 'yyyyyyy', due: 'Fri' },
+  { id: 6, t: 'Pay credit card', when: 'Monthly · 5th', sec: 'up', streak: 8, h: 'yyyyyyy', due: 'Dec 5' },
+]
+let open = null, sel = null, commenting = null, showAll = false
+const day = d => { const x = new Date(2026, 11, 1); x.setDate(x.getDate() - d); return x }
+const lbl = d => d === 0 ? 'Today' : d === 1 ? 'Yesterday' : day(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const LOG = {}
+R.forEach(r => { LOG[r.id] = {}; for (let d = 0; d < 84; d++) { const daily = r.when.startsWith('Daily'), due = daily || (r.when.startsWith('Weekly') && day(d).getDay() === (r.id === 3 ? 0 : 5)) || (r.when.startsWith('Monthly') && day(d).getDate() === 5); if (!due) continue
+  const done = d === 0 ? r.sec === 'done' : ((r.id * 7 + d * 3) % 9) !== 0
+  LOG[r.id][d] = { done, time: done ? ['6:41', '7:05', '21:50', '22:10'][(r.id + d) % 4] : null, note: (r.id + d) % 7 === 0 ? ['New PB on squats 💪', 'Only 10 pages, tired', 'Skipped, travelling', 'Late but done'][(r.id + d) % 4] : null } } })
+const S = [['late', 'Overdue', 'red'], ['today', 'Due today', ''], ['done', 'Done today', ''], ['up', 'Coming up', '']]
+const hist = r => `<span class="hist">${r.h.split('').map(c => `<i class="${c === 'y' ? 'y' : 'n'}"></i>`).join('')}</span>`
+function list(phone) {
+  return `<div class="hd"><h1>Routines</h1>${phone ? '' : '<span class="m">6 routines</span>'}<span class="sp"></span>${phone ? '' : '<button class="btn">Search ⌘K</button><button class="btn pri">＋ New routine</button>'}</div>
+  <div class="scroll"><div class="wrap"><div class="sum"><div class="tile"><div class="k">Today</div><div class="v">1<small>/4</small></div></div><div class="tile"><div class="k">Best streak</div><div class="v">🔥 21</div></div><div class="tile"><div class="k">This week</div><div class="v">86<small>%</small></div></div></div>
+  <div class="chips"><button class="chip on">All</button><button class="chip">Daily</button><button class="chip">Weekly</button><button class="chip">Monthly</button><button class="chip">Yearly</button></div>
+  ${S.map(([id, l, c]) => { const L = R.filter(r => r.sec === id); return L.length ? `<div class="sh ${c}">${l}<b>${L.length}</b></div><div class="rows">${L.map(r => `<div class="row ${r.sec === 'done' ? 'done' : ''} ${r.sec === 'late' ? 'late' : ''}" data-open="${r.id}"><span class="chk"></span><div><div class="t">${r.t}</div><div class="sub"><span>${r.when}</span>${r.streak ? `<span class="streak">🔥 ${r.streak}</span>` : ''}<span class="${r.sec === 'late' ? 'late' : ''}">${r.due || 'Last ' + r.last}</span></div></div>${hist(r)}</div>`).join('')}</div>` : '' }).join('')}
+  </div></div>${open ? win(phone) : ''}${phone ? '' : ''}`
+}
+function win(phone) {
+  const r = R.find(x => x.id === open), L = LOG[r.id], ds = Object.keys(L).map(Number).sort((a, b) => a - b), dn = ds.filter(d => L[d].done).length
+  const cells = []; const lead = 6 - day(0).getDay(); for (let i = 83 + 0; i >= 0; i--) cells.push(i); // oldest → newest, columns = weeks
+  const strip = `<div class="strip" style="grid-template-rows:repeat(7,11px)">${'<i class="off"></i>'.repeat(day(83).getDay())}${cells.map(d => { const e = L[d]; return `<i class="${e ? (e.done ? 'y' : 'n') : 'off'} ${e?.note ? 'c' : ''} ${sel === d ? 'sel' : ''}" data-day="${d}" title="${lbl(d)}${e ? (e.done ? ' · done' : ' · missed') : ''}"></i>` }).join('')}</div>`
+  const shown = (sel != null ? ds.filter(d => d === sel) : ds).slice(0, showAll ? 99 : 6)
+  const evs = shown.map(d => { const e = L[d]; return `<div class="ev ${sel === d ? 'sel' : ''}"><span class="ic ${e.done ? 'y' : 'n'}">${e.done ? '✓' : '✕'}</span><div>${e.done ? `<b>Done</b> for ${lbl(d)} <span class="w">· ${e.time}</span>` : d === 0 ? `<b>Not done yet</b> <span class="w">· today</span>` : `<b>Missed</b> ${lbl(d)}`}
+    ${e.note ? `<div class="cm">${e.note}</div>` : ''}${commenting === d ? `<div class="cmin"><input placeholder="Comment for ${lbl(d)}" data-cin /><button data-csave="${d}">Save</button></div>` : ''}</div>
+    <span class="acts"><button data-cmt="${d}">${e.note ? 'Edit comment' : 'Comment'}</button><button data-tog="${d}">${e.done ? 'Mark missed' : 'Mark done'}</button></span></div>` }).join('')
+  return `<div class="scrim" data-close><div class="win" onclick="event.stopPropagation()"><div class="wm">${phone ? '<div class="grab"></div>' : ''}
+    <div class="wb"><span>↻ Routine</span><span class="sp"></span><button class="ib">⋯</button><button class="ib" data-close>✕</button></div>
+    <div class="ws"><h1>${r.t}</h1><div class="rep"><span>${r.when}</span><b>🔥 ${r.streak} streak</b><span>since Sep 2026</span></div>
+    ${phone ? `<div class="pchips"><span>↻ ${r.when}</span><span>🔥 ${r.streak}</span><span>More details ▾</span></div>` : ''}
+    <div class="desc">Add a description…</div>
+    <div class="sec">History <span class="n">last 12 weeks</span><span class="sp"></span>${sel != null ? '<button class="lk" data-day="all">Show all</button>' : ''}</div>
+    ${strip}<div class="stat3"><span><b>${dn}</b>/${ds.length} done</span><span><b>${Math.round(dn / ds.length * 100)}%</b> rate</span><span>best <b>🔥 ${r.streak + 9}</b></span></div>
+    <div class="legend"><span><i style="background:var(--acc)"></i>Done</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--red)"></i>Missed</span><span><i style="box-shadow:inset 0 0 0 2px var(--amber)"></i>Has comment</span></div>
+    <div class="sec">Activity</div>${evs}
+    ${sel == null && !showAll ? `<button class="more" data-more>Show ${ds.length - 6} more</button>` : ''}
+    <div class="ev"><span class="ic o"></span><div><span class="w">You changed the time to 7:00 · Nov 2</span></div><span></span></div>
+    <div class="compose">Leave a comment… <b>Comment</b></div>
+    ${phone ? '<button class="done-btn" style="width:100%">Mark today done</button>' : ''}</div></div>
+    <div class="props"><div class="k">Repeat</div><div class="v">↻ ${r.when}</div><div class="k">Today</div><div class="v">${L[0]?.done ? '✓ Done at ' + L[0].time : '○ Not done yet'}</div><button class="done-btn">${L[0]?.done ? 'Undo today' : 'Mark today done'}</button>
+    <div class="k">Streak</div><div class="v">🔥 ${r.streak} · best ${r.streak + 9}</div><div class="k">Priority</div><div class="v">--- None</div><div class="k">Tags</div><div class="v">Personal</div><div class="k">Created</div><div class="v" style="color:var(--mute)">Sep 3, 2026</div></div></div></div>`
+}
+function cal(after) {
+  const days = ['Sun 29', 'Mon 30', 'Tue 1', 'Wed 2', 'Thu 3', 'Fri 4', 'Sat 5']
+  const tasks = { 1: ['Renew insurance'], 2: ['Book flights to Goa', 'Ship Today screen'], 3: ['CleverTap events'], 4: ['Dentist 16:30'], 5: ['Quarterly deck'], 6: ['Pay rent'] }
+  const routines = i => ['Gym', 'Read 20 pages', 'Meditate', ...(i === 0 ? ['Water the plants'] : []), ...(i === 5 ? ['Weekly review'] : [])]
+  return `<div class="week">${days.map((d, i) => { const rs = routines(i), doneN = i < 2 ? rs.length - 1 : i === 2 ? 1 : 0, ex = expanded.has(i)
+    return `<div class="col ${i === 2 ? 'today' : ''}"><div class="dh">${d.split(' ')[0]}<b>${d.split(' ')[1]}</b></div>
+      ${after ? `<div class="rchip" data-ex="${i}">↻ ${rs.length} routines <span class="rb"><i style="width:${doneN / rs.length * 100}%"></i></span>${doneN}/${rs.length}</div>${ex ? `<div class="rlist">${rs.map((t, k) => `<div class="it ${k < doneN ? 'ok' : ''}"><i></i>${t}</div>`).join('')}</div>` : ''}` : ''}
+      ${(tasks[i] || []).map(t => `<div class="it"><i></i>${t}</div>`).join('')}
+      ${after ? '' : rs.map(t => `<div class="it r"><i></i>${t} ↻</div>`).join('')}</div>` }).join('')}</div>`
+}
+let expanded = new Set([2])
+function render() { desk.innerHTML = list(false); phone.innerHTML = list(true); before.innerHTML = cal(false); after.innerHTML = cal(true) }
+document.addEventListener('click', e => {
+  const t = e.target
+  if (t.closest('[data-theme]')) { const th = t.closest('[data-theme]').dataset.theme; document.querySelectorAll('.app').forEach(a => { a.classList.remove('light', 'dark'); a.classList.add(th) }); document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === th)); return }
+  if (t.closest('[data-open]')) { open = +t.closest('[data-open]').dataset.open; sel = null; showAll = false; return render() }
+  if (t.closest('[data-day]')) { const v = t.closest('[data-day]').dataset.day; sel = v === 'all' || +v === sel ? null : +v; return render() }
+  if (t.closest('[data-tog]')) { const e2 = LOG[open][+t.closest('[data-tog]').dataset.tog]; e2.done = !e2.done; e2.time = e2.done ? 'logged now' : null; return render() }
+  if (t.closest('[data-cmt]')) { commenting = +t.closest('[data-cmt]').dataset.cmt; render(); document.querySelector('[data-cin]')?.focus(); return }
+  if (t.closest('[data-csave]')) { const v = t.closest('.cmin').querySelector('input').value.trim(); if (v) LOG[open][+t.closest('[data-csave]').dataset.csave].note = v; commenting = null; return render() }
+  if (t.closest('[data-more]')) { showAll = true; return render() }
+  if (t.closest('[data-ex]')) { const i = +t.closest('[data-ex]').dataset.ex; expanded.has(i) ? expanded.delete(i) : expanded.add(i); return render() }
+  if (t.closest('[data-close]') && (t.matches('[data-close]') || t.closest('button[data-close]'))) { open = null; commenting = null; return render() }
+})
+render()
+</script>
+</body>
+</html>

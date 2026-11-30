@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { useToday } from './useToday'
 import { useOnResume } from './useOnResume'
 import { supabase, withSessionRetry } from '../lib/supabase'
-import { getNextDueDate, defaultRecurrenceConfig } from '../lib/recurrence'
-import { format } from 'date-fns'
+import { getNextDueDate, defaultRecurrenceConfig, toDay } from '../lib/recurrence'
+import { completeToday, fetchHistory } from '../lib/routineLog'
 import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -73,6 +73,7 @@ export function getScheduleLabel(task) {
 export function useRecurring(session) {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
+  const [history, setHistory] = useState([])   // recurring_history, last ~12 weeks
   const completing = useRef(new Set())
 
   const today = useToday()
@@ -108,6 +109,8 @@ export function useRecurring(session) {
       .order('created_at', { ascending: true })
 
     const normalized = normalizeRecurring((data || []).filter(t => t.archived !== true))
+    const { data: hist } = await fetchHistory(session.user.id)
+    setHistory(hist || [])
     setTasks(normalized)
     setLoading(false)
     resetOverdueStreaks(normalized)
@@ -123,57 +126,34 @@ export function useRecurring(session) {
     setTasks(prev => prev.map(t => ids.has(t.id) ? { ...t, streak_count: 0 } : t))
   }
 
+  // Today's completion. Returns { error, undo } so the page can offer Undo.
   async function markDone(taskId, note = '') {
     const task = tasks.find(t => t.id === taskId)
     if (!task) return
     if (getDueStatus(task) === 'done_today') return   // already completed today — don't double count
-
-    const now = new Date()
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    const nextDue = getNextDueDate(task)
-    const onTime = !nextDue || today <= nextDue
-    const newStreak = onTime ? (task.streak_count || 0) + 1 : 1
-
-    const updates = {
-      last_completed_at: now.toISOString(),
-      last_completion_note: note || null,
-      last_due_at: nextDue ? format(nextDue, 'yyyy-MM-dd') : null,
-      streak_count: newStreak,
-      status: 'not_started',
-    }
-    const previous = {
-      last_completed_at: task.last_completed_at ?? null,
-      last_completion_note: task.last_completion_note ?? null,
-      last_due_at: task.last_due_at ?? null,
-      streak_count: task.streak_count || 0,
-      status: task.status,
-    }
     if (completing.current.has(taskId)) return { error: null }   // double tap
     completing.current.add(taskId)
-    try {
-      // Task first: if it fails nothing has been recorded, so a retry is clean.
-      const { error } = await withSessionRetry(() => supabase.from('tasks').update(updates).eq('id', taskId))
-      if (error) { console.error('markDone failed:', error.message); return { error } }
-
-      const { error: histErr } = await withSessionRetry(() => supabase.from('recurring_history').insert({
-        task_id: task.id,
-        user_id: task.user_id,
-        due_at: nextDue?.toISOString() || now.toISOString(),
-        completed_at: now.toISOString(),
-        was_completed: true,
-        note: note || null,
-      }))
-      if (histErr) {
-        // Undo the task update so the streak and the history never disagree.
-        console.error('markDone history failed:', histErr.message)
-        await withSessionRetry(() => supabase.from('tasks').update(previous).eq('id', taskId))
-        return { error: histErr }
-      }
-    } finally {
-      completing.current.delete(taskId)
+    let res
+    try { res = await completeToday(task, note) } finally { completing.current.delete(taskId) }
+    if (res.error) { console.error('markDone failed:', res.error.message); return { error: res.error } }
+    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, ...res.updates } : t))
+    if (res.row) setHistory(h => [res.row, ...h])
+    const undo = async () => {
+      const prevVals = await res.undo()
+      setTasks(prev => prev.map(t => t.id === taskId ? { ...t, ...prevVals } : t))
+      setHistory(h => h.filter(r => r.id !== res.row?.id))
     }
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, ...updates } : t))
-    return { error: null }
+    return { error: null, undo }
+  }
+
+  // Save a note on today's completion (asked for right after ticking).
+  async function noteToday(taskId, note) {
+    const row = history.find(r => r.task_id === taskId && r.was_completed !== false && toDay(r.completed_at).getTime() === toDay(new Date()).getTime())
+    if (!row || !note) return
+    setHistory(h => h.map(r => r.id === row.id ? { ...r, note } : r))
+    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, last_completion_note: note } : t))
+    await withSessionRetry(() => supabase.from('recurring_history').update({ note }).eq('id', row.id))
+    await withSessionRetry(() => supabase.from('tasks').update({ last_completion_note: note }).eq('id', taskId))
   }
 
   function handleTaskUpdate(updatedRaw) {
@@ -186,12 +166,13 @@ export function useRecurring(session) {
   }
 
   async function addTask(recurrenceType, title) {
+    if (!title?.trim()) return
     const now = new Date()
     const { data } = await withSessionRetry(() => supabase
       .from('tasks')
       .insert({
         user_id: session.user.id,
-        title,
+        title: title.trim(),
         status: 'not_started',
         is_recurring: true,
         recurrence_type: recurrenceType,
@@ -206,12 +187,14 @@ export function useRecurring(session) {
     if (data) {
       const [normalized] = normalizeRecurring([data])
       setTasks(prev => prev.some(t => t.id === normalized.id) ? prev : [...prev, normalized])
+      return true
     }
+    return false
   }
 
   function handleArchive(taskId) {
     setTasks(prev => prev.filter(t => t.id !== taskId))
   }
 
-  return { tasks, loading, markDone, addTask, handleTaskUpdate, handleArchive }
+  return { tasks, history, loading, markDone, noteToday, addTask, handleTaskUpdate, handleArchive }
 }

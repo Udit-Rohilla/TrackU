@@ -30,6 +30,8 @@ export default function CalendarPage({ session }) {
   const [displayOpen, setDisplayOpen] = useState(false)
   const [tagFilter, setTagFilter] = useState('all')
   const [recurringFilter, setRecurringFilter] = useState(() => localStorage.getItem('tracku_cal_recurring') || 'all')
+  const [fold, setFoldState] = useState(() => localStorage.getItem('tracku_cal_fold_routines') !== '0')
+  const toggleFold = () => setFoldState(v => { localStorage.setItem('tracku_cal_fold_routines', v ? '0' : '1'); return !v })
   const [statusFilter, setStatusFilter] = useState(() => localStorage.getItem('tracku_cal_status') || 'all')
 
   const filtered = useMemo(() => tasks.filter(t => {
@@ -68,7 +70,7 @@ export default function CalendarPage({ session }) {
   }
 
   const range = view === 'month' ? format(anchor, 'MMMM yyyy') : `${format(startOfWeek(anchor), 'MMM d')} – ${format(endOfWeek(anchor), 'MMM d, yyyy')}`
-  const displayActive = recurringFilter !== 'all' || statusFilter !== 'all'
+  const displayActive = recurringFilter !== 'all' || statusFilter !== 'all' || !fold
   const newTask = () => { setSelected(s => s || startOfDay(new Date())); requestAnimationFrame(() => document.querySelector('[data-cal-add] input, label input[placeholder^="Add a task for"]')?.focus()) }
 
   if (loading) return <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
@@ -111,6 +113,8 @@ export default function CalendarPage({ session }) {
         {STATUS_FILTERS.map(o => <button key={o.id} type="button" onClick={() => setStat(o.id)} className="w-full flex justify-between px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 text-gray-800 dark:text-gray-100">{o.label}{statusFilter === o.id && <Check size={13} className="text-accent-600 dark:text-accent-400" />}</button>)}
         <p className="px-2 pt-2 pb-0.5 text-[11px] text-gray-500">Type</p>
         {RECURRING_FILTERS.map(o => <button key={o.id} type="button" onClick={() => setRec(o.id)} className="w-full flex justify-between px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 text-gray-800 dark:text-gray-100">{o.label}{recurringFilter === o.id && <Check size={13} className="text-accent-600 dark:text-accent-400" />}</button>)}
+        <div className="my-1 border-t border-gray-100 dark:border-white/10" />
+        <button type="button" onClick={toggleFold} role="menuitemcheckbox" aria-checked={fold} className="w-full flex justify-between px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 text-gray-800 dark:text-gray-100">Fold routines into one line{fold && <Check size={13} className="text-accent-600 dark:text-accent-400" />}</button>
       </Popover>
     </div>
   )
@@ -144,10 +148,10 @@ export default function CalendarPage({ session }) {
       <div className="px-6 py-2.5 border-b border-gray-100 dark:border-gray-800 shrink-0">{chips}</div>
       <div className="flex flex-1 min-h-0">
         {view === 'week'
-          ? <DeskWeek date={anchor} tasks={filtered} statuses={statuses} selected={selected} onSelect={setSelected} onOpen={setInspected} />
-          : <MonthGrid date={anchor} tasks={filtered} selected={selected} onSelect={select} />}
+          ? <DeskWeek fold={fold} date={anchor} tasks={filtered} statuses={statuses} selected={selected} onSelect={setSelected} onOpen={setInspected} />
+          : <MonthGrid fold={fold} date={anchor} tasks={filtered} selected={selected} onSelect={select} />}
         <aside className="w-[300px] shrink-0 border-l border-gray-100 dark:border-white/[0.06] flex flex-col min-h-0" data-cal-add>
-          <DayList day={selected} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
+          <DayList fold={fold} day={selected} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
         </aside>
       </div>
       {modal}
@@ -170,15 +174,15 @@ export default function CalendarPage({ session }) {
       <div className="flex-1 overflow-y-auto border-t border-gray-100 dark:border-white/[0.06] pb-28">
         <SwipePager className="min-h-full" pageKey={view + format(view === 'week' ? startOfWeek(anchor) : anchor, 'yyyy-MM')+ (view === 'week' ? format(startOfWeek(anchor), 'dd') : '')} dirRef={pageDir} onNext={() => step(1)} onPrev={() => step(-1)}>
           {view === 'week'
-            ? <PhoneWeek key={format(startOfWeek(anchor), 'yyyy-MM-dd')} date={anchor} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
+            ? <PhoneWeek fold={fold} key={format(startOfWeek(anchor), 'yyyy-MM-dd')} date={anchor} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
             : (
               <div className="pt-2">
-                <MonthGrid date={anchor} tasks={filtered} selected={selected} onSelect={select} phone />
+                <MonthGrid fold={fold} date={anchor} tasks={filtered} selected={selected} onSelect={select} phone />
                 <div className="border-t border-gray-100 dark:border-white/[0.06] mx-1">
                   <p className="px-4 pt-3 text-[13px] font-semibold text-gray-900 dark:text-white">
                     {isSameDay(selected, new Date()) ? 'Today' : format(selected, 'EEEE')}, {format(selected, 'MMM d')}
                   </p>
-                  <DayList day={selected} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} header={false} />
+                  <DayList fold={fold} day={selected} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} header={false} />
                 </div>
               </div>
             )}

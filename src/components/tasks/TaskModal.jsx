@@ -19,6 +19,7 @@ import { StatusIcon, PriorityIcon, PickerMenu } from '../board/StatusMenu'
 import { statusItems, priorityItems } from '../board/statusItems'
 import { MoreHorizontal, X, Pencil, Trash2 } from 'lucide-react'
 import TaskActivity from './TaskActivity'
+import RoutineHistory from './RoutineHistory'
 import { useIsDesktop } from '../../hooks/useMediaQuery'
 // Rich-text description loads with the editor (shared chunk with Notes).
 const DescriptionEditor = lazy(() => import('./DescriptionEditor'))
@@ -846,6 +847,9 @@ const [selectedTagIds, setSelectedTagIds] = useState(
 
               {/* Phone: all properties, collapsible */}
               {!isDesktop && showDetails && <div ref={detailsRef} className="space-y-5 rounded-xl bg-gray-50 dark:bg-white/[0.03] p-4">{propsPanel}</div>}
+
+              {/* Routine: per-date history (done / missed, comments) */}
+              {form.is_recurring && <RoutineHistory task={{ ...task, ...form, id: task.id, user_id: task.user_id, created_at: task.created_at }} />}
 
               {/* Comments + activity log */}
               <TaskActivity task={task} />
