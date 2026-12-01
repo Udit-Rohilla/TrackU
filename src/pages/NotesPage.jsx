@@ -535,7 +535,7 @@ function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpe
         <p className="mt-0.5 text-[12.5px] leading-snug text-gray-500 dark:text-gray-400 line-clamp-2">{preview || 'No text'}</p>
         <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-gray-500 dark:text-gray-400 tabular-nums min-w-0">
           <span>{stamp}</span>
-          {home && <><span>·</span><i className="w-[7px] h-[7px] rounded-[2px] shrink-0" style={{ background: home.color || '#8B5CF6' }} /><span className="truncate">{home.name}</span></>}
+          {home && <><span>·</span><span className="shrink-0" aria-hidden>{home.icon || '📁'}</span><span className="truncate">{home.name}</span></>}
         </p>
       </div>
     </SwipeCard>
