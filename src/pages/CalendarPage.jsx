@@ -12,6 +12,7 @@ import Popover from '../components/ui/Popover'
 import TaskModal from '../components/tasks/LazyTaskModal'
 import { DeskWeek, MonthGrid, DayList, PhoneWeek } from '../components/calendar/CalendarViews'
 import Segmented from '../components/ui/Segmented'
+import { useLocation } from 'react-router-dom'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const STATUS_FILTERS = [
@@ -27,8 +28,10 @@ export default function CalendarPage({ session }) {
   const isDesktop = useMediaQuery('(min-width: 1280px)')
 
   const [view, setView]           = useState(() => localStorage.getItem('tracku_calendar_view') === 'month' ? 'month' : 'week')
-  const [anchor, setAnchor]       = useState(() => new Date())
-  const [selected, setSelected]   = useState(() => startOfDay(new Date()))
+  // Opened from Today's week strip with a day → start on that day.
+  const fromDay = useLocation().state?.date
+  const [anchor, setAnchor]       = useState(() => fromDay ? new Date(fromDay) : new Date())
+  const [selected, setSelected]   = useState(() => startOfDay(fromDay ? new Date(fromDay) : new Date()))
   const [inspected, setInspected] = useState(null)
   const [displayOpen, setDisplayOpen] = useState(false)
   const [tagFilter, setTagFilter] = useState('all')
@@ -169,7 +172,7 @@ export default function CalendarPage({ session }) {
       <div className="flex-1 overflow-y-auto border-t border-gray-100 dark:border-white/[0.06] pb-28">
         <SwipePager className="min-h-full" pageKey={view + format(view === 'week' ? startOfWeek(anchor, weekOpts()) : anchor, 'yyyy-MM')+ (view === 'week' ? format(startOfWeek(anchor, weekOpts()), 'dd') : '')} dirRef={pageDir} onNext={() => step(1)} onPrev={() => step(-1)}>
           {view === 'week'
-            ? <PhoneWeek fold={fold} key={format(startOfWeek(anchor, weekOpts()), 'yyyy-MM-dd')} date={anchor} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
+            ? <PhoneWeek fold={fold} openDay={fromDay ? new Date(fromDay) : null} key={format(startOfWeek(anchor, weekOpts()), 'yyyy-MM-dd')} date={anchor} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />
             : (
               <div className="pt-2">
                 <MonthGrid fold={fold} date={anchor} tasks={filtered} selected={selected} onSelect={select} phone />

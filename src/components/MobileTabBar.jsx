@@ -8,19 +8,20 @@ import Pressable from './ui/Pressable'
 import { spring, backdrop } from '../lib/motion'
 import { useToast } from './ui/toastContext'
 
-// Phone navigation: five slots, the most-used pages plus one thumb-reach "+".
-// Less frequent pages live behind More.
+// Phone navigation (approved 2 Dec 2026): Today · Board · ＋ · Notes · More.
+// Today is the daily home (week strip → Calendar, today's routines inline);
+// planning and admin pages live behind More as tiles.
 const MAIN = [
   { to: '/today', label: 'Today', icon: Sun },
   { to: '/', label: 'Board', icon: LayoutGrid },
   null, // +
-  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/notes', label: 'Notes', icon: NotebookPen },
 ]
 const MORE = [
-  { to: '/notes', label: 'Notes', icon: NotebookPen },
-  { to: '/recurring', label: 'Routines', icon: Repeat2 },
-  { to: '/dashboard', label: 'Stats', icon: BarChart2 },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays, desc: 'Week and month' },
+  { to: '/recurring', label: 'Routines', icon: Repeat2, desc: 'Habits, streaks, history' },
+  { to: '/dashboard', label: 'Stats', icon: BarChart2, desc: 'How your week went' },
+  { to: '/settings', label: 'Settings', icon: Settings, desc: 'Theme, tags, account' },
 ]
 
 function Sheet({ onClose, label, children }) {
@@ -122,11 +123,13 @@ export default function MobileTabBar() {
       <AnimatePresence>
         {sheet === 'more' && (
           <Sheet key="more" label="More" onClose={() => setSheet(null)}>
-            <div className="grid grid-cols-4 gap-2 pb-2">
-              {MORE.map(({ to, label, icon: Icon }) => (
+            <div className="grid grid-cols-2 gap-2.5 pb-2">
+              {MORE.map(({ to, label, icon: Icon, desc }) => (
                 <NavLink key={to} to={to} onClick={() => setSheet(null)}
-                  className={({ isActive }) => clsx('flex flex-col items-center gap-1.5 py-3 rounded-xl text-meta font-medium', isActive ? 'bg-accent-500/10 text-accent-600 dark:text-accent-400' : 'text-gray-700 dark:text-gray-200 active:bg-gray-100 dark:active:bg-white/5')}>
-                  <Icon size={22} strokeWidth={1.8} />{label}
+                  className={({ isActive }) => clsx('flex flex-col items-start gap-1 p-3.5 rounded-2xl border text-left active:scale-[0.98] transition-transform', isActive ? 'border-accent-300 dark:border-accent-500/40 bg-accent-500/[0.06] text-accent-700 dark:text-accent-300' : 'border-gray-200 dark:border-white/10 text-gray-900 dark:text-white')}>
+                  <Icon size={21} strokeWidth={1.8} className="text-accent-600 dark:text-accent-400" />
+                  <span className="text-[15px] font-semibold mt-1.5">{label}</span>
+                  <span className="text-[12px] text-gray-500 dark:text-gray-400">{desc}</span>
                 </NavLink>
               ))}
             </div>

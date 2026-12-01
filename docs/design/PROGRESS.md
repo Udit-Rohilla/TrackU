@@ -93,3 +93,10 @@
 - Accessibility (WCAG 2.2 AA): DOM audit on all 7 screens at desktop + phone. Fixed: tap targets under 24 px (routine tick, tag colour square, Notes + New, quick-add tag chips), unlabelled select in Settings; global keyboard focus ring (2 px accent outline, base layer so custom focus styles win) — before, only the browser's faint 1 px outline showed. No unnamed buttons/inputs found.
 - Screen sizes: overflow sweep at 320 / 768 / 1024 / 1280 / 2560 on all screens — none. Calendar week view was unreadable below 1280 (7 columns + day panel); it now uses the stacked-week layout below 1280 px.
 - Not verified: VoiceOver on a real device, real-data contrast in charts, iPhone performance.
+
+## 2 Dec 2026 — Phone navigation v2 (uncommitted)
+- Prototype `prototypes/mobile-nav.html` (recommended vs current vs alternative); Udit picked the recommended.
+- Tab bar: Today · Board · ＋ · Notes · More. More = 2×2 tiles (Calendar, Routines, Stats, Settings) with a one-line description each.
+- Today: phone week strip (`components/today/WeekStrip.jsx`; dots = open tasks due, red = past; tap a day or "Open calendar" → Calendar on that week with that day expanded), and today's routines inline (`components/today/TodayRoutines.jsx`: due/overdue/done today, tick → markDone + Undo, 🔥 streak, "All ›" to Routines) on desktop and phone.
+- Verified (harness, 375 px): tab order, strip, routine tick (0/2 → 1/2 + Undo toast), More tiles, strip tap → Calendar with the day open, no overflow, no console errors. Build OK, lint 10. Not verified: real iPhone.
+- Notes on phone now matches web: opens on the notes list (title folder switcher, search, chips, date groups) → tap a note → editor (Back → list). The separate phone folders home screen and floating New-note button are gone (+ in the header, ＋ in the tab bar). Verified (harness, 375 px): switcher lists Library + folders, picking a folder filters, open note, Back returns to that folder.

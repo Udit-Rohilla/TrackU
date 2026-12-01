@@ -216,10 +216,10 @@ export function DayList({ day, tasks, statuses, onOpen, onAdd, header = true, fo
 // One band per day with the big weekday name (kept from the original), now with
 // Ledger rows, an open/overdue summary when folded, and today marked in purple.
 // Today and any day with overdue work start open; past empty days stay quiet.
-export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd, fold = true }) {
+export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd, fold = true, openDay }) {
   const today = startOfDay(new Date())
   const days = weekDays(date)
-  const [open, setOpen] = useState(() => new Set(days.map((d, i) => isSameDay(d, today) ? i : -1).filter(i => i >= 0)))
+  const [open, setOpen] = useState(() => new Set(days.map((d, i) => isSameDay(d, today) || (openDay && isSameDay(d, openDay)) ? i : -1).filter(i => i >= 0)))
   const toggle = i => setOpen(s => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n })
   return (
     <div className="pb-4">

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TrackU — Phone navigation</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/index.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: 'Geist Variable', system-ui; background: #e4e4e7; padding: 20px; -webkit-font-smoothing: antialiased }
+button, input { font: inherit; color: inherit; background: none; border: 0; outline: 0 } button { cursor: pointer }
+.hint { font: 500 12.5px/1.55 system-ui; color: #555; margin: 0 0 12px 2px; max-width: 1250px }
+.bar { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap } .bar button { font: 600 12px system-ui; padding: 7px 11px; border-radius: 8px; background: #fff; border: 1px solid #ccc } .bar .on { background: #111; color: #fff }
+.stage { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start } .label { font: 600 12px system-ui; color: #777; margin-bottom: 8px; max-width: 390px }
+.light { --ink:#0b0b0f; --ink2:#3f3f46; --mute:#6b6b76; --line:#ececf0; --bg:#fff; --soft:#f7f7f9; --hover:#f2f2f5; --acc:#9333ea; --accbg:#f3e8ff; --red:#dc2626; --amber:#d97706; --pill:#111; --pillt:#fff }
+.dark { --ink:#f4f4f5; --ink2:#d4d4d8; --mute:#91919b; --line:#27272a; --bg:#09090b; --soft:#111113; --hover:#1f1f23; --acc:#c084fc; --accbg:rgba(168,85,247,.16); --red:#f87171; --amber:#fbbf24; --pill:#fff; --pillt:#111 }
+.phone { width: 390px; height: 800px; border-radius: 44px; border: 10px solid #111; background: var(--bg); color: var(--ink); overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35) }
+.scroll { flex: 1; overflow-y: auto; padding: 54px 16px 110px }
+.top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px } .top h1 { font-size: 28px; font-weight: 700; letter-spacing: -.025em } .top .sub { font-size: 13px; color: var(--mute) } .top .sp { flex: 1 }
+.av { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg,#a855f7,#6366f1); color: #fff; font-size: 12px; font-weight: 600; display: grid; place-items: center }
+.ib { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); display: grid; place-items: center; color: var(--ink2); font-size: 15px }
+.strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 4px -4px 14px; } .sd { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--mute); padding: 4px 0 } .sd b { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; color: var(--ink); font-weight: 600 } .sd.on b { background: var(--acc); color: #fff } .sd i { width: 4px; height: 4px; border-radius: 9px; background: var(--mute); opacity: .6 } .sd i.r { background: var(--red); opacity: 1 } .sd i.n { opacity: 0 }
+.sh { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; padding: 14px 2px 6px; color: var(--ink2) } .sh b { color: var(--mute); font-weight: 500 } .sh .lk { margin-left: auto; color: var(--acc); font-weight: 550 } .sh.red { color: var(--red) }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-top: 1px solid var(--line); font-size: 15px } .row .ck { width: 20px; height: 20px; border-radius: 50%; border: 1.8px solid var(--mute); flex-shrink: 0 } .row.done .ck { background: var(--acc); border-color: var(--acc) } .row.done .t { color: var(--mute) } .row .m { font-size: 12px; color: var(--mute); margin-left: auto } .row .st { color: var(--amber); font-weight: 600; font-size: 12px } .row.late .ck { border-color: var(--red) }
+.now { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--soft); display: flex; align-items: center; gap: 10px; margin-bottom: 4px } .now .k { font-size: 11.5px; color: var(--amber); font-weight: 600 } .now .t { font-size: 15px; font-weight: 600 } .now .c { margin-left: auto; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums }
+.notecard { border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; background: var(--soft); min-width: 150px } .notecard b { display: block; font-size: 13.5px } .notecard span { font-size: 12px; color: var(--mute) } .hscroll { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); display: grid; grid-template-columns: repeat(5, 1fr); padding: 7px 4px 26px; font-size: 10.5px; color: var(--mute); text-align: center; z-index: 3 }
+.tabbar button { display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center } .tabbar .ic { font-size: 19px; line-height: 22px; filter: grayscale(1); opacity: .65 } .tabbar .on { color: var(--acc); font-weight: 600 } .tabbar .on .ic { filter: none; opacity: 1 }
+.plus { width: 50px; height: 50px; border-radius: 16px; background: var(--pill); color: var(--pillt); font-size: 26px; display: grid; place-items: center; margin-top: -6px; box-shadow: 0 8px 20px -8px rgba(0,0,0,.4) }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: 20px 20px 0 0; z-index: 5; padding: 10px 16px 34px; box-shadow: 0 -10px 30px -10px rgba(0,0,0,.35); animation: up .35s cubic-bezier(.32,1.1,.5,1) } @keyframes up { from { transform: translateY(100%) } } .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.3); z-index: 4 }
+.grab { width: 36px; height: 5px; border-radius: 4px; background: var(--line); margin: 0 auto 14px }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px } .tile { border: 1px solid var(--line); border-radius: 16px; padding: 13px; text-align: left } .tile .e { font-size: 20px } .tile b { display: block; font-size: 15px; margin-top: 6px } .tile span { font-size: 12px; color: var(--mute) }
+.qa { display: flex; gap: 6px; margin-bottom: 12px } .qa button { flex: 1; height: 38px; border-radius: 11px; border: 1px solid var(--line); font-size: 13.5px; font-weight: 550 } .qa .on { background: var(--pill); color: var(--pillt); border-color: var(--pill) }
+.qin { height: 46px; border-bottom: 1px solid var(--line); font-size: 17px; width: 100%; } .qin::placeholder { color: var(--mute) }
+.cmp { font-size: 12px; color: #444; background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 10px 12px; margin-top: 10px; max-width: 390px; line-height: 1.5 }
+</style>
+</head>
+<body>
+<p class="hint"><b>Phone navigation.</b> The problem: the bottom bar shows Today · Board · Calendar, so <b>Notes</b> (which you use a lot) and <b>Routines</b> (which you tick every day) are buried in More. Seven places don't fit in five slots, so the fix is to <b>merge by how often you use things</b>, not to shrink the icons.
+<br><b>Recommended (left): Today · Board · ＋ · Notes · More.</b> <b>Today becomes your daily home</b>: a week strip on top (tap a day for that day; tap the month to open the full Calendar), the task you're working on, your tasks, and <b>today's routines with a tick right there</b>. You no longer leave Today to do your habits. <b>Notes gets its own tab.</b> <b>More</b> holds the planning and admin pages as big tiles with a live line each: Calendar, Routines, Stats, Settings. <b>＋</b> adds a task or note (one tap to switch).
+<br><b>Alternative (right): Today · Board · ＋ · Notes · Calendar</b>, with Routines, Stats and Settings behind your avatar in the top corner. It keeps Calendar one tap away, but Routines stay buried. <b>Current</b> is shown in the middle for comparison. Tap the tabs, ＋ and More in each phone.</p>
+<div class="bar"><button data-theme="light" class="on">Light</button><button data-theme="dark">Dark</button></div>
+<div class="stage">
+  <div><div class="label">Recommended: Today · Board · ＋ · Notes · More</div><div class="phone light" id="A"></div><div class="cmp">✓ Notes and Routines one tap away, with Routines right inside Today. ✓ Calendar still one tap away (week strip on Today), full month via the strip or More. ✓ Desktop sidebar unchanged.</div></div>
+  <div><div class="label">Current: Today · Board · ＋ · Calendar · More</div><div class="phone light" id="C"></div><div class="cmp">✕ Notes 2 taps away. ✕ Routines 2 taps away, though you tick them daily.</div></div>
+  <div><div class="label">Alternative: Today · Board · ＋ · Notes · Calendar (+ avatar menu)</div><div class="phone light" id="B"></div><div class="cmp">✓ Notes and Calendar 1 tap away. ✕ Routines behind the avatar (2 taps); a top-corner menu is harder to reach one-handed.</div></div>
+</div>
+<script>
+const st = { A: { tab: 'today', sheet: null }, B: { tab: 'today', sheet: null }, C: { tab: 'today', sheet: null } }
+const TABS = {
+  A: [['today', '☀️', 'Today'], ['board', '▦', 'Board'], ['+'], ['notes', '📝', 'Notes'], ['more', '⋯', 'More']],
+  B: [['today', '☀️', 'Today'], ['board', '▦', 'Board'], ['+'], ['notes', '📝', 'Notes'], ['calendar', '📅', 'Calendar']],
+  C: [['today', '☀️', 'Today'], ['board', '▦', 'Board'], ['+'], ['calendar', '📅', 'Calendar'], ['more', '⋯', 'More']],
+}
+const routines = [['Meditate', 1, '🔥 21'], ['Gym', 0, '🔥 12'], ['Read 20 pages', 0, '🔥 4']]
+const strip = () => `<div class="strip">${['S','M','T','W','T','F','S'].map((d, i) => `<div class="sd ${i === 2 ? 'on' : ''}">${d}<b>${29 + i > 30 ? i - 1 : 29 + i}</b><i class="${i === 1 ? 'r' : i === 4 || i === 6 ? 'n' : ''}"></i></div>`).join('')}</div>`
+function page(v) {
+  const t = st[v].tab
+  if (t === 'today') return `<div class="top"><div><div class="sub">Tue, Dec 1</div><h1>Today</h1></div><span class="sp"></span>${v === 'B' ? '<span class="av" data-sheet="avatar">UR</span>' : v === 'A' ? '<span class="ib" title="Calendar">📅</span>' : ''}</div>
+    ${v === 'A' ? strip() + '<div style="font-size:12px;color:var(--mute);margin:-8px 0 10px 2px">December · <span style="color:var(--acc);font-weight:550">Open calendar ›</span></div>' : ''}
+    <div class="now"><div><div class="k">● Working on</div><div class="t">Reminder frequency</div></div><span class="c">0:38:51</span></div>
+    <div class="sh red">Overdue <b>1</b></div><div class="row late"><span class="ck"></span><span class="t">Send invoice to Acme</span><span class="m" style="color:var(--red)">Nov 28</span></div>
+    <div class="sh">Due today <b>2</b></div><div class="row"><span class="ck"></span><span class="t">Book flights to Goa</span><span class="m">18:00</span></div><div class="row"><span class="ck"></span><span class="t">CleverTap events</span><span class="m">11:00</span></div>
+    ${v === 'A' ? `<div class="sh">Routines <b>1/3</b><span class="lk">All ›</span></div>${routines.map(([n, d, s]) => `<div class="row ${d ? 'done' : ''}" data-rt><span class="ck"></span><span class="t">${n}</span><span class="m st">${s}</span></div>`).join('')}` : ''}`
+  if (t === 'notes') return `<div class="top"><h1>Notes</h1><span class="sp"></span><span class="ib">✎</span></div><div style="height:38px;border-radius:11px;background:var(--soft);border:1px solid var(--line);display:flex;align-items:center;padding:0 12px;color:var(--mute);font-size:15px;margin-bottom:14px">⌕ Search all notes</div>
+    <div class="sh">Pinned</div><div class="hscroll"><div class="notecard"><b>Sprint plan</b><span>Ship notes this week…</span></div><div class="notecard"><b>Goa trip</b><span>Flights Dec 18…</span></div></div>
+    <div class="sh">Recent</div><div class="row">📝 <span class="t">The automatic door</span><span class="m">💡</span></div><div class="row">📝 <span class="t">Room Settings</span></div><div class="row">📝 <span class="t">Hollywood</span><span class="m">🎞️</span></div>`
+  if (t === 'board') return `<div class="top"><h1>Board</h1></div><div style="display:flex;gap:6px;margin-bottom:12px"><span style="padding:6px 10px;border-radius:9px;background:var(--soft);font-size:13px">Not started 7</span><span style="padding:6px 10px;font-size:13px;color:var(--mute)">In progress 2</span><span style="padding:6px 10px;font-size:13px;color:var(--mute)">Done 2</span></div>${['Functionality of comments', 'Store the activity', 'Multiple tabs', 'Groceries'].map(x => `<div class="row"><span class="ck"></span><span class="t">${x}</span></div>`).join('')}`
+  if (t === 'calendar') return `<div class="top"><h1>December</h1></div>${strip()}<div class="sh">Today, Dec 1</div><div class="row"><span class="ck"></span><span class="t">Book flights to Goa</span></div>`
+  return ''
+}
+function sheet(v) {
+  const s = st[v].sheet; if (!s) return ''
+  if (s === 'plus') return `<div class="scrim" data-close></div><div class="sheet"><div class="grab"></div><div class="qa"><button class="on">✓ Task</button><button>📝 Note</button><button>↻ Routine</button></div><input class="qin" placeholder="What needs doing?" /></div>`
+  const tiles = s === 'avatar' ? [['↻', 'Routines', '1 of 3 done today'], ['📊', 'Stats', '17 done this week'], ['⚙️', 'Settings', 'Theme, tags, account']]
+    : v === 'A' ? [['📅', 'Calendar', '3 tasks this week'], ['↻', 'Routines', '1 of 3 done · 🔥 21'], ['📊', 'Stats', '17 done · 86% routines'], ['⚙️', 'Settings', 'Theme, tags, account']]
+    : [['📝', 'Notes', '4 notes'], ['↻', 'Routines', '1 of 3 done'], ['📊', 'Stats', ''], ['⚙️', 'Settings', '']]
+  return `<div class="scrim" data-close></div><div class="sheet"><div class="grab"></div><div class="tiles">${tiles.map(([e, n, d]) => `<button class="tile"><span class="e">${e}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div></div>`
+}
+function render() {
+  for (const v of ['A', 'B', 'C']) document.getElementById(v).innerHTML = `<div class="scroll">${page(v)}</div>${sheet(v)}<div class="tabbar">${TABS[v].map(t => t[0] === '+' ? `<button data-v="${v}" data-plus><span class="plus">＋</span></button>` : `<button data-v="${v}" data-tab="${t[0]}" class="${st[v].tab === t[0] ? 'on' : ''}"><span class="ic">${t[1]}</span>${t[2]}</button>`).join('')}</div>`
+}
+document.addEventListener('click', e => {
+  const t = e.target, ph = t.closest('.phone'); if (t.closest('[data-theme]')) { const th = t.closest('[data-theme]').dataset.theme; document.querySelectorAll('.phone').forEach(p => { p.classList.remove('light', 'dark'); p.classList.add(th) }); document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === th)); return }
+  if (!ph) return; const v = ph.id
+  if (t.closest('[data-close]')) { st[v].sheet = null; return render() }
+  if (t.closest('[data-plus]')) { st[v].sheet = 'plus'; return render() }
+  if (t.closest('[data-sheet]')) { st[v].sheet = t.closest('[data-sheet]').dataset.sheet; return render() }
+  if (t.closest('[data-rt]')) { t.closest('[data-rt]').classList.toggle('done'); return }
+  const tab = t.closest('[data-tab]')?.dataset.tab; if (tab === 'more') { st[v].sheet = 'more'; return render() } if (tab) { st[v].tab = tab; st[v].sheet = null; render() }
+})
+render()
+</script>
+</body>
+</html>

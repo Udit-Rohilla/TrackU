@@ -22,6 +22,8 @@ import { isReduced } from '../lib/reduceMotion'
 import Expand from '../components/ui/Expand'
 import * as m from 'motion/react-m'
 import { spring } from '../lib/motion'
+import WeekStrip from '../components/today/WeekStrip'
+import TodayRoutines from '../components/today/TodayRoutines'
 
 // Today (Ledger): a "Working on" panel for the running task, then one quiet list —
 // In progress, Overdue, Due today, Done today (folded). Completing a task pops the
@@ -334,6 +336,8 @@ export default function TodayPage({ session }) {
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-3 md:px-6 pt-4 pb-28 md:pb-12">
 
+          <WeekStrip tasks={tasks} />
+
           {/* Progress */}
           <div className="flex items-center gap-3 px-1 mb-3 text-[12.5px] text-gray-500 dark:text-gray-400 tabular-nums">
             <span className="whitespace-nowrap">{doneCount} of {total} done</span>
@@ -421,6 +425,7 @@ export default function TodayPage({ session }) {
                 className="flex-1 min-w-0 bg-transparent outline-none text-[16px] md:text-body text-gray-900 dark:text-white placeholder-gray-500" />
             </label>
           </Section>
+          <TodayRoutines session={session} />
           {doneCount > 0 && (
             <Section label="Done today" count={doneCount} folded={folded.done} onFold={() => toggleFold('done')}>
               {sections.done.map(t => row(t))}

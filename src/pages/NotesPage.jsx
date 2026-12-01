@@ -71,7 +71,8 @@ export default function NotesPage({ session }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [isDesktop])
 
-  const f = params.get('f') || (isDesktop ? 'all' : null)
+  // Phone and desktop both open on the notes list (folders live in the title switcher).
+  const f = params.get('f') || 'all'
   const n = params.get('n')
   const folder = folders.find(x => x.id === f)
 
@@ -161,8 +162,7 @@ export default function NotesPage({ session }) {
       onNewFolder={parent => setDialog({ parent })}
       onEdit={fo => setDialog({ folder: fo })}
       onDelete={async fo => { if (await ask.confirm({ title: `Delete “${fo.name}”?`, message: 'Its subfolders are deleted too. Their notes move to Trash, where you can restore them for 30 days.', confirmLabel: 'Delete folder', danger: true })) { folderActions.remove(fo.id); if (f && descendantIds(folders, fo.id).includes(f)) go({ f: 'all' }) } }}
-      large={!isDesktop}
-      compact={isDesktop}
+      compact
       pinned={notes.filter(x => x.pinned && !x.deleted_at).slice(0, 8)}
       onOpenNote={id => go({ f: 'pinned', n: id })}
       onSearch={q => { setQuery(q); go({ f: 'all' }) }}
@@ -176,10 +176,10 @@ export default function NotesPage({ session }) {
       selected={n} folders={folders} actions={noteActions} query={query} setQuery={setQuery}
       canCreate={f !== 'trash'} onNew={() => newNote()}
       onOpen={id => (isDesktop && n ? setParams(new URLSearchParams({ f, n: id }), { replace: true, state: location.state }) : go({ f, n: id }))}
-      onBack={isDesktop ? null : back}
+      onBack={null}
       grouped={sort.by === 'edited' && f !== 'trash'}
-      switcher={isDesktop ? foldersPane : null}
-      chips={isDesktop ? [{ id: 'all', label: 'All' }, { id: 'pinned', label: 'Pinned' }, ...flatten(folders).filter(fo => !fo.parent_id).map(fo => ({ id: fo.id, label: fo.name, icon: fo.icon }))] : null}
+      switcher={foldersPane}
+      chips={[{ id: 'all', label: 'All' }, { id: 'pinned', label: 'Pinned' }, ...flatten(folders).filter(fo => !fo.parent_id).map(fo => ({ id: fo.id, label: fo.name, icon: fo.icon }))]}
       current={f} onPick={id => go({ f: id })}
     />
   )
@@ -206,7 +206,7 @@ export default function NotesPage({ session }) {
           <div className="flex-1 min-w-0 flex flex-col min-h-0">{editorPane}</div>
         </div>
       ) : (
-        <PushStack depth={n ? 2 : f ? 1 : 0} screens={[foldersPane, listPane, editorPane]} />
+        <PushStack depth={n ? 1 : 0} screens={[listPane, editorPane]} />
       )}
       <AnimatePresence>
         {dialog && (
@@ -241,7 +241,7 @@ function PushStack({ depth, screens }) {
             inert={pos !== 'top'}
           >
             {/* The editor only mounts while a note is open. */}
-            {(i < 2 || depth === 2) && screen}
+            {(i < screens.length - 1 || depth === screens.length - 1) && screen}
           </m.div>
         )
       })}
@@ -483,7 +483,7 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
             ))
           )}
       </div>
-      {!switcher && canCreate && <NewNoteFab onClick={onNew} />}
+
     </div>
   )
 }
