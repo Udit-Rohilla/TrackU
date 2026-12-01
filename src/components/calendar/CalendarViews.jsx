@@ -6,6 +6,7 @@ import { getDayData } from '../../hooks/useCalendarData'
 import { weekOpts } from '../../lib/weekStart'
 import { StatusIcon } from '../board/StatusMenu'
 import { statusIdOf } from '../../lib/statuses'
+import Expand from '../ui/Expand'
 
 // Calendar (Ledger). Desktop: week columns or month grid + a day list. Phone: the
 // stacked week (one band per day) or a month grid above the chosen day's list.
@@ -42,7 +43,7 @@ function RoutineLine({ routines, statuses, onOpen, compact }) {
         <span className="shrink-0 text-gray-500">{done}/{routines.length}</span>
         <ChevronDown size={12} className={clsx('shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
       </button>
-      {open && <div className={compact ? 'space-y-0.5 mt-0.5' : ''}>{routines.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} compact={compact} />)}</div>}
+      <Expand open={open}><div className={compact ? 'space-y-0.5 mt-0.5' : ''}>{routines.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} compact={compact} />)}</div></Expand>
     </div>
   )
 }
@@ -249,13 +250,13 @@ export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd, fold = true })
                   className={clsx('text-gray-400 transition-transform duration-200', isOpen && 'rotate-180')}><polyline points="6 9 12 15 18 9" /></svg>
               </div>
             </button>
-            {isOpen && (
-              <div className="px-3.5 pb-3 animate-fade-up">
+            <Expand open={isOpen}>
+              <div className="px-3.5 pb-3">
                 <RoutineLine routines={routines} statuses={statuses} onOpen={onOpen} />
                 {list.map(e => <CalRow key={e.type + e.task.id} entry={e} statuses={statuses} onOpen={onOpen} />)}
                 <QuickAdd day={day} onAdd={onAdd} />
               </div>
-            )}
+            </Expand>
           </section>
         )
       })}

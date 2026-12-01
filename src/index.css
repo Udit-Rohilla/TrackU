@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Motion tokens (docs/design/MOTION.md). */
+:root { --dur-fast: 120ms; --dur-base: 200ms; --dur-slow: 320ms; --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); }
+
+/* Expand / collapse: grid rows 0fr ↔ 1fr + content fade (components/ui/Expand.jsx). */
+.expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-base) var(--ease-out); }
+.expand > * { min-height: 0; overflow: hidden; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.expand[data-open='true'] { grid-template-rows: 1fr; }
+.expand[data-open='true'] > * { opacity: 1; }
+
 /* Grey scale (see tailwind.config.js). Light = Tailwind gray, dark = zinc. */
 :root {
   --gray-50: 249 250 251; --gray-100: 243 244 246; --gray-200: 229 231 235; --gray-300: 209 213 219;

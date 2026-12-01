@@ -8,6 +8,8 @@ import { useToast } from '../components/ui/toastContext'
 import SwipeCard from '../components/ui/SwipeCard'
 import { useRecurring, getDueStatus, getScheduleLabel, getNextDueDate } from '../hooks/useRecurring'
 import { buildLog, lastRuns, weekRate } from '../lib/routineLog'
+import * as m from 'motion/react-m'
+import { spring } from '../lib/motion'
 
 // Routines (Ledger): one list ordered by what needs you now — Overdue, Due today,
 // Done today, Coming up. Tick → "Add a note?" → Done today (Undo). Click a
@@ -206,7 +208,7 @@ export default function RecurringPage({ session }) {
                 {s.label} <span className="font-medium text-gray-500 tabular-nums ml-1">{bySec[s.id].length}</span>
               </p>
               <div className="border-t border-gray-100 dark:border-white/[0.06]">
-                {bySec[s.id].map(t => <Row key={t.id} task={t} log={logs[t.id] || []} onTick={tick} onOpen={setEditingTask} noting={noting === t.id} onNote={saveNote} />)}
+                {bySec[s.id].map(t => <m.div key={t.id} layout="position" layoutId={'routine-' + t.id} transition={spring.gentle}><Row task={t} log={logs[t.id] || []} onTick={tick} onOpen={setEditingTask} noting={noting === t.id} onNote={saveNote} /></m.div>)}
               </div>
             </section>
           ))}

@@ -19,6 +19,9 @@ import { statusIdOf } from '../lib/statuses'
 import { useOnResume } from '../hooks/useOnResume'
 import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 import { isReduced } from '../lib/reduceMotion'
+import Expand from '../components/ui/Expand'
+import * as m from 'motion/react-m'
+import { spring } from '../lib/motion'
 
 // Today (Ledger): a "Working on" panel for the running task, then one quiet list —
 // In progress, Overdue, Due today, Done today (folded). Completing a task pops the
@@ -126,7 +129,7 @@ function Section({ label, count, tone, folded, onFold, children }) {
         {label}<span className="font-medium text-gray-500 dark:text-gray-400 tabular-nums">{count}</span>
         <ChevronDown size={14} className={clsx('ml-auto text-gray-400 transition-transform duration-200', folded && '-rotate-90')} />
       </button>
-      {!folded && <div className="border-t border-gray-100 dark:border-white/[0.06]">{children}</div>}
+      <Expand open={!folded}><div className="border-t border-gray-100 dark:border-white/[0.06]">{children}</div></Expand>
     </section>
   )
 }
@@ -315,9 +318,12 @@ export default function TodayPage({ session }) {
 
   if (loading) return <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
 
+  // layout="position": when a task leaves a section, the rest slide into the gap.
   const row = (t, overdue) => (
-    <TodayRow key={t.id} task={t} status={statusOf(t)} overdue={overdue} completing={completing[t.id]}
-      onOpen={onOpenStable} onComplete={complete} onReopen={reopen} actions={actions} />
+    <m.div key={t.id} layout="position" transition={spring.gentle}>
+      <TodayRow task={t} status={statusOf(t)} overdue={overdue} completing={completing[t.id]}
+        onOpen={onOpenStable} onComplete={complete} onReopen={reopen} actions={actions} />
+    </m.div>
   )
 
   return (

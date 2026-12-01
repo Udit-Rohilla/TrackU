@@ -82,3 +82,8 @@
 - MOTION.md proposed + demo `prototypes/motion.html` (6 patterns). Not yet applied screen by screen.
 - Udit: animations on even when the phone's Reduce Motion is on; give a setting instead. Done: `lib/reduceMotion.js`, `components/ui/MotionRoot.jsx`, CSS `.reduce-motion`, every `matchMedia('(prefers-reduced-motion)')` check replaced (SwipeCard, SwipePager, ColumnTabs, TaskCard, useSheet, Today, Settings); Settings → General → Reduce motion (Off/On).
 - Verified (harness): default off (no class), On → transitions ~0, Off restores, no console errors. Build OK, lint 10.
+
+## 2 Dec 2026 — Phase 5: motion applied (uncommitted)
+- Tokens in index.css (--dur-fast/base/slow, --ease-out/in). `components/ui/Expand.jsx` (grid-rows 0fr↔1fr + fade, 200 ms) on Today sections, Calendar routines line and phone week bands. `components/ui/Segmented.jsx` (pill slides between options, CSS transition, 280 ms spring curve) on Calendar Week/Month, Stats period, Settings switches. Today rows and Routines rows reflow with `layout="position"` + spring.gentle (Routines rows slide between sections via layoutId). Page fade, toasts, popovers, sheets and the done moment already matched MOTION.md — unchanged.
+- Harness rebuilt in this session's scratchpad (old one was cleared).
+- Verified (harness): Today section collapses 87→0 px over ~200 ms; Settings pill transitions transform/width 0.28 s; Routines tick moves the row to Done today; Stats phone dark renders, no overflow; no console errors. Build OK, lint 10. Not verified: feel on a real iPhone (pane was hidden, so frame timing wasn't measurable).

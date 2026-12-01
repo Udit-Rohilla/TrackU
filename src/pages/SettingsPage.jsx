@@ -9,6 +9,7 @@ import PasswordForm from '../components/settings/PasswordForm'
 import StatusSettings from '../components/settings/StatusSettings'
 import { useDialog } from '../components/ui/dialogContext'
 import { isReduced, setReduced } from '../lib/reduceMotion'
+import Segmented from '../components/ui/Segmented'
 
 // Settings (Ledger): one centred column of grouped rows — label + description on
 // the left, the control on the right. Jump chips scroll to each section and light
@@ -35,16 +36,7 @@ function Row({ title, desc, children, className }) {
     </div>
   )
 }
-function Seg({ value, options, onChange }) {
-  return (
-    <div className="inline-flex h-8 p-0.5 rounded-[9px] bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 shrink-0">
-      {options.map(([id, label]) => (
-        <button key={id} type="button" onClick={() => onChange(id)} aria-pressed={value === id}
-          className={clsx('px-2.5 md:px-3 rounded-[7px] text-[12.5px] font-medium transition-colors', value === id ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400')}>{label}</button>
-      ))}
-    </div>
-  )
-}
+const Seg = props => <Segmented {...props} />
 const btn = 'h-8 px-3 rounded-lg border border-gray-200 dark:border-white/10 text-meta font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 whitespace-nowrap shrink-0 disabled:opacity-50'
 
 export default function SettingsPage({ session }) {

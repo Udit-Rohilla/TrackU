@@ -6,6 +6,7 @@ import { useToday } from '../hooks/useToday'
 import { useOnResume } from '../hooks/useOnResume'
 import { useStatuses } from '../hooks/useStatuses'
 import { buildLog } from '../lib/routineLog'
+import Segmented from '../components/ui/Segmented'
 
 // Stats (Ledger): one period at a time (Week · Month · 3 months), each number
 // compared with the period before. Done per day (tasks + routines), time by tag,
@@ -140,15 +141,7 @@ export default function DashboardPage({ session }) {
 
   function pick(id) { setPeriod(id); localStorage.setItem('tracku_stats_period', id) }
 
-  const seg = (
-    <div className="inline-flex h-8 p-0.5 rounded-[9px] bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10 w-full md:w-auto">
-      {PERIODS.map(p => (
-        <button key={p.id} type="button" onClick={() => pick(p.id)} aria-pressed={period === p.id}
-          className={clsx('flex-1 md:flex-none px-3 rounded-[7px] text-[12.5px] font-medium transition-colors whitespace-nowrap',
-            period === p.id ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400')}>{p.label}</button>
-      ))}
-    </div>
-  )
+  const seg = <Segmented value={period} onChange={pick} options={PERIODS.map(p => [p.id, p.label])} full className="md:w-auto" />
   const card = 'rounded-2xl border border-gray-200 dark:border-white/10 px-4 py-3.5 min-w-0'
 
   return (

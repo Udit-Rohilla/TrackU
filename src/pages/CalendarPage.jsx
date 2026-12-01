@@ -11,6 +11,7 @@ import SwipePager from '../components/calendar/SwipePager'
 import Popover from '../components/ui/Popover'
 import TaskModal from '../components/tasks/TaskModal'
 import { DeskWeek, MonthGrid, DayList, PhoneWeek } from '../components/calendar/CalendarViews'
+import Segmented from '../components/ui/Segmented'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const STATUS_FILTERS = [
@@ -76,15 +77,7 @@ export default function CalendarPage({ session }) {
 
   if (loading) return <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
 
-  const seg = (
-    <div className="inline-flex h-8 p-0.5 rounded-[9px] bg-gray-100 dark:bg-white/[0.06] border border-gray-200 dark:border-white/10">
-      {['week', 'month'].map(v => (
-        <button key={v} type="button" onClick={() => changeView(v)} aria-pressed={view === v}
-          className={clsx('px-3 rounded-[7px] text-[12.5px] font-medium capitalize transition-colors',
-            view === v ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400')}>{v}</button>
-      ))}
-    </div>
-  )
+  const seg = <Segmented value={view} onChange={changeView} options={[['week', 'Week'], ['month', 'Month']]} />
   const nav = (
     <div className="inline-flex h-8 rounded-lg border border-gray-200 dark:border-white/10 overflow-hidden text-meta text-gray-700 dark:text-gray-200">
       <button type="button" onClick={() => step(-1)} aria-label="Previous" className="w-8 grid place-items-center hover:bg-gray-50 dark:hover:bg-white/5"><ChevronLeft size={15} /></button>
