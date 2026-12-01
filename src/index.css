@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keyboard focus: one clear ring on every control (mouse/touch clicks don't show it).
+   In the base layer, so components with their own focus style still win. */
+@layer base {
+  :where(button, a[href], [role='button'], [role='tab'], [role='menuitem'], select, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+    outline: 2px solid theme('colors.accent.500');
+    outline-offset: 2px;
+  }
+}
+
 /* Motion tokens (docs/design/MOTION.md). */
 :root { --dur-fast: 120ms; --dur-base: 200ms; --dur-slow: 320ms; --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); }
 

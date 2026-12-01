@@ -21,11 +21,13 @@ const RecurringPage = lazy(pageImports.recurring)
 const DashboardPage = lazy(pageImports.dashboard)
 const SettingsPage = lazy(pageImports.settings)
 const NotesPage = lazy(pageImports.notes)
-import CommandPalette from '../components/CommandPalette'
+import { loadTaskModal } from '../components/tasks/taskModalLoader'
 import MobileTabBar from '../components/MobileTabBar'
 import * as m from 'motion/react-m'
 import { AnimatePresence } from 'motion/react'
 import { supabase } from '../lib/supabase'
+
+const CommandPalette = lazy(() => import('../components/CommandPalette'))
 
 // Grouped navigation: what you plan vs. what you track.
 const NAV_GROUPS = [
@@ -110,7 +112,7 @@ export default function AppShell({ session }) {
 
   // Warm the other page chunks once the app is idle.
   useEffect(() => {
-    const warm = () => Object.values(pageImports).forEach(load => load().catch(() => {}))
+    const warm = () => { Object.values(pageImports).forEach(load => load().catch(() => {})); loadTaskModal().catch(() => {}); import('../components/CommandPalette').catch(() => {}) }
     const id = 'requestIdleCallback' in window ? requestIdleCallback(warm, { timeout: 3000 }) : setTimeout(warm, 1500)
     return () => ('cancelIdleCallback' in window ? cancelIdleCallback(id) : clearTimeout(id))
   }, [])
@@ -205,7 +207,7 @@ export default function AppShell({ session }) {
       {/* Phone: 5-slot tab bar (Today · Board · + · Calendar · More) */}
       <MobileTabBar />
 
-      <AnimatePresence>{paletteOpen && <CommandPalette key="palette" session={session} onClose={() => setPaletteOpen(false)} />}</AnimatePresence>
+      <AnimatePresence>{paletteOpen && <Suspense key="palette" fallback={null}><CommandPalette session={session} onClose={() => setPaletteOpen(false)} /></Suspense>}</AnimatePresence>
     </div>
   )
 }

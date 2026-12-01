@@ -300,7 +300,7 @@ function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, on
           <div className={clsx('flex items-center justify-between pb-1', large ? 'px-5 pt-3' : 'pl-2.5 pr-1')}>
             <p className={large ? 'text-[12.5px] font-semibold text-gray-500' : 'text-[11.5px] font-semibold text-gray-500'}>Folders</p>
             <button type="button" onClick={() => onNewFolder(null)}
-              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-meta font-medium text-accent-600 dark:text-accent-400 hover:bg-accent-500/10 transition-colors">
+              className="flex items-center gap-0.5 px-1.5 min-h-[28px] rounded-md text-meta font-medium text-accent-600 dark:text-accent-400 hover:bg-accent-500/10 transition-colors">
               <Plus size={13} strokeWidth={2.4} /> New
             </button>
           </div>

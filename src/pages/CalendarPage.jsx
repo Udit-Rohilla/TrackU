@@ -2,14 +2,14 @@ import { useState, useRef, useMemo } from 'react'
 import { format, addMonths, subMonths, addWeeks, subWeeks, startOfWeek, endOfWeek, startOfDay, isSameDay, isSameMonth } from 'date-fns'
 import clsx from 'clsx'
 import { Check, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react'
-import { useIsDesktop } from '../hooks/useMediaQuery'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { weekOpts } from '../lib/weekStart'
 import { supabase } from '../lib/supabase'
 import { useCalendarData } from '../hooks/useCalendarData'
 import { useStatuses } from '../hooks/useStatuses'
 import SwipePager from '../components/calendar/SwipePager'
 import Popover from '../components/ui/Popover'
-import TaskModal from '../components/tasks/TaskModal'
+import TaskModal from '../components/tasks/LazyTaskModal'
 import { DeskWeek, MonthGrid, DayList, PhoneWeek } from '../components/calendar/CalendarViews'
 import Segmented from '../components/ui/Segmented'
 
@@ -23,7 +23,8 @@ const RECURRING_FILTERS = [{ id: 'all', label: 'All tasks' }, { id: 'recurring',
 export default function CalendarPage({ session }) {
   const { tasks, allTags, loading, handleTaskUpdate, addTask } = useCalendarData(session)
   const { statuses } = useStatuses(session.user.id)
-  const isDesktop = useIsDesktop()
+  // Week columns need room: below 1280 px the calendar uses the phone layout.
+  const isDesktop = useMediaQuery('(min-width: 1280px)')
 
   const [view, setView]           = useState(() => localStorage.getItem('tracku_calendar_view') === 'month' ? 'month' : 'week')
   const [anchor, setAnchor]       = useState(() => new Date())
@@ -131,7 +132,7 @@ export default function CalendarPage({ session }) {
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex items-center gap-2.5 px-6 h-14 border-b border-gray-100 dark:border-gray-800 shrink-0">
         <h1 className="text-title text-gray-900 dark:text-white">Calendar</h1>
-        <span className="text-meta text-gray-500 dark:text-gray-400 tabular-nums">{range}</span>
+        <span className="text-meta text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap truncate min-w-0">{range}</span>
         <span className="flex-1" />
         {nav}{seg}
         <button type="button" onClick={() => window.dispatchEvent(new Event('tracku:palette'))} className="h-8 px-2.5 inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 text-gray-700 dark:text-gray-200">

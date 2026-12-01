@@ -151,7 +151,7 @@ export default function KanbanColumn({
                         onMouseDown={e => e.preventDefault()}
                         onClick={() => toggleTag(tag.id)}
                         className={clsx(
-                          'text-xs px-2 py-0.5 rounded-full font-medium transition-all duration-150 border active:scale-95',
+                          'text-xs px-2.5 min-h-[24px] py-1 rounded-full font-medium transition-all duration-150 border active:scale-95',
                           selectedTagIds.has(tag.id) ? 'opacity-100' : 'opacity-40 hover:opacity-70',
                         )}
                         style={{

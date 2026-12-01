@@ -197,7 +197,7 @@ export default function SettingsPage({ session }) {
                 <Seg value={theme} onChange={changeTheme} options={[['light', 'Light'], ['dark', 'Dark'], ['system', 'System']]} />
               </Row>
               <Row title="Board opens on" desc="Which tag the Board shows first.">
-                <select value={defaultFilter} onChange={e => changeDefault(e.target.value)}
+                <select value={defaultFilter} onChange={e => changeDefault(e.target.value)} aria-label="Board opens on"
                   className="h-8 max-w-[9rem] rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900 px-2 text-meta text-gray-700 dark:text-gray-200">
                   <option value="all">All tasks</option>
                   {tags.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -220,7 +220,7 @@ export default function SettingsPage({ session }) {
                 <div key={tag.id} className="group flex items-center gap-3 px-4 py-2 min-h-[46px] border-b border-gray-100 dark:border-white/[0.06]">
                   <button type="button" aria-label={`Change colour of ${tag.name}`} title="Change colour"
                     onClick={() => updateTag(tag, { color: COLORS[(COLORS.indexOf(tag.color) + 1) % COLORS.length] })}
-                    className="w-3.5 h-3.5 rounded-[4px] shrink-0 ring-offset-2 ring-offset-white dark:ring-offset-gray-950 hover:ring-2 ring-gray-300 dark:ring-white/20" style={{ backgroundColor: tag.color }} />
+                    className="relative before:absolute before:-inset-2.5 before:content-[''] w-3.5 h-3.5 rounded-[4px] shrink-0 ring-offset-2 ring-offset-white dark:ring-offset-gray-950 hover:ring-2 ring-gray-300 dark:ring-white/20" style={{ backgroundColor: tag.color }} />
                   <input value={names[tag.id] ?? tag.name} aria-label="Tag name"
                     onChange={e => setNames(n => ({ ...n, [tag.id]: e.target.value }))} onBlur={() => commitName(tag)}
                     onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setNames(n => { const x = { ...n }; delete x[tag.id]; return x }); e.currentTarget.blur() } }}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import clsx from 'clsx'
 import PageHeader from '../components/ui/PageHeader'
-import TaskModal from '../components/tasks/TaskModal'
+import TaskModal from '../components/tasks/LazyTaskModal'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../components/ui/toastContext'
 import SwipeCard from '../components/ui/SwipeCard'
@@ -71,7 +71,7 @@ function Row({ task, log, onTick, onOpen, noting, onNote }) {
           className="grid grid-cols-[26px_1fr] md:grid-cols-[26px_1fr_auto] gap-x-3 gap-y-1.5 items-center px-1.5 md:px-1 py-3 border-b border-gray-100 dark:border-white/[0.06] bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-white/[0.03] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-400">
           <button type="button" aria-label={done ? 'Done today' : 'Mark done'} disabled={done}
             onClick={e => { e.stopPropagation(); if (done) return; setPopping(true); setTimeout(() => { setPopping(false); onTick(task) }, 260) }}
-            className={clsx('w-[22px] h-[22px] rounded-full grid place-items-center transition-colors',
+            className={clsx('w-[22px] h-[22px] rounded-full grid place-items-center transition-colors relative before:absolute before:-inset-2.5 before:content-[""]',
               done || popping ? 'bg-accent-600 dark:bg-accent-500 check-pop' : sec === 'overdue' ? 'border-[1.8px] border-red-500' : 'border-[1.8px] border-gray-400 dark:border-gray-500 hover:border-accent-500')}>
             {(done || popping) && <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden><path d="M2.5 6.2l2.3 2.3 4.7-5" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}
           </button>

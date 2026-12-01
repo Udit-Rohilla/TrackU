@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { supabase } from './lib/supabase'
-import AuthPage from './pages/AuthPage'
 import AppShell from './pages/AppShell'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+
+const AuthPage = lazy(() => import('./pages/AuthPage'))
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -46,7 +47,7 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/auth" element={!session ? <AuthPage /> : <Navigate to="/" />} />
+      <Route path="/auth" element={!session ? <Suspense fallback={null}><AuthPage /></Suspense> : <Navigate to="/" />} />
       <Route path="/*" element={session ? <AppShell session={session} /> : <Navigate to="/auth" />} />
     </Routes>
   )
