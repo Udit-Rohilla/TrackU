@@ -12,6 +12,7 @@ import {
 import Pressable from '../ui/Pressable'
 import { useNote, keys } from '../../hooks/useNotes'
 import LinkBubble from './LinkBubble'
+import { linkPasteHandler, insertShortLink } from '../../lib/linkPaste'
 import { useDialog } from '../ui/dialogContext'
 
 const SAVE_MS = 700
@@ -64,7 +65,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
-        link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+        link: { openOnClick: false, autolink: true, linkOnPaste: false, defaultProtocol: 'https' },
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -74,7 +75,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     editable: !trashed,
     immediatelyRender: true,
     shouldRerenderOnTransaction: true,
-    editorProps: { attributes: { class: 'note-prose focus:outline-none min-h-[50vh] pb-24' } },
+    editorProps: { attributes: { class: 'note-prose focus:outline-none min-h-[50vh] pb-24' }, handlePaste: linkPasteHandler },
     // Only real edits save (opening a note must not bump its 'last edited' time).
     onUpdate: ({ editor, transaction }) => transaction?.docChanged && queue({ content: editor.getJSON(), plain_text: editor.getText({ blockSeparator: '\n' }).slice(0, 20000) }),
   })
@@ -110,8 +111,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     if (url === null) return
     // No text selected and not inside a link → insert the URL itself as the link text.
     if (url.trim() && !prev && from === to) {
-      const href = /^[a-z]+:/i.test(url.trim()) ? url.trim() : 'https://' + url.trim()
-      editor.chain().focus().insertContent({ type: 'text', text: url.trim(), marks: [{ type: 'link', attrs: { href } }] }).run()
+      insertShortLink(editor, url.trim())
       return
     }
     if (!url.trim()) editor.chain().focus().extendMarkRange('link').unsetLink().run()

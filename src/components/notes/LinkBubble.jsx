@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
-import { ExternalLink, Pencil, Unlink } from 'lucide-react'
+import { Copy, ExternalLink, Pencil, Unlink } from 'lucide-react'
 import { popover } from '../../lib/motion'
 
 // Google Docs-style link card: hover a link (or put the cursor in it / tap it on
@@ -96,6 +96,10 @@ export default function LinkBubble({ editor, onEdit }) {
           ) : (
             <span className="text-meta text-gray-500 truncate">Unsupported link</span>
           )}
+          <span className="w-px h-4 bg-gray-200 dark:bg-white/10 mx-1 shrink-0" />
+          <button type="button" aria-label="Copy link" title="Copy link"
+            onClick={() => { navigator.clipboard?.writeText(at.href); setAt(null) }}
+            className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/10"><Copy size={14} /></button>
           {editor.isEditable && (
             <>
               <span className="w-px h-4 bg-gray-200 dark:bg-white/10 mx-1 shrink-0" />
