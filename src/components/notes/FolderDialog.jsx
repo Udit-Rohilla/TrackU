@@ -1,3 +1,4 @@
+// Folder create/edit sheet for pages/NotesPage.jsx. Folders live in note_folders (parent_id makes the tree).
 import { useEffect, useRef, useState } from 'react'
 import * as m from 'motion/react-m'
 import clsx from 'clsx'
@@ -8,6 +9,8 @@ const ICONS = ['📁', '💼', '🏠', '📚', '💡', '🎬', '🛍️', '✈�
 const COLORS = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#6B7280']
 
 // Create / edit a folder: name, emoji, colour, parent (move).
+// Props: folder (edit mode; omit to create), folders (all, for the parent picker), defaultParent,
+// onSave(fields) with { name, icon, color, parent_id }, onClose().
 export default function FolderDialog({ folder, folders, defaultParent, onSave, onClose }) {
   const [name, setName] = useState(folder?.name ?? '')
   const [icon, setIcon] = useState(folder?.icon ?? '📁')

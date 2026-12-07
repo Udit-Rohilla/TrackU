@@ -1,3 +1,5 @@
+// Context + hook for toasts in Toast.jsx (kept separate for fast refresh).
+
 import { createContext, useContext } from 'react'
 
 export const ToastContext = createContext(() => {})

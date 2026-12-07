@@ -1,3 +1,6 @@
+// One Board column (one status): header with count, sortable card list,
+// the purple drop line during drags and the inline "add task" box.
+// Rendered by pages/BoardPage.jsx, which owns all drag logic and DB writes.
 import { useRef, useEffect, useState, Fragment } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -7,6 +10,7 @@ import TaskCard from './TaskCard'
 
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
+// The insertion line shown where a dragged card will land.
 function DropLine() {
   return (
     // Zero-height, so showing the line never pushes the cards below it (-mb-2 cancels the space-y-2 gap it adds).
@@ -30,6 +34,10 @@ function BumpCount({ n }) {
   return <span ref={ref} className="inline-block text-xs text-gray-500 dark:text-gray-500 font-medium tabular-nums">{n}</span>
 }
 
+// Column. Key props: id (status id, also the droppable id), status (row for the
+// icon), tasks (already filtered + sorted), dropIndicator ({ beforeId } or
+// { atEnd } for this column), onAddTask(statusId, title, tagIds).
+// New tasks pre-select the tag currently filtered on the Board.
 export default function KanbanColumn({
   id, label, tasks, onAddTask, onCardClick, onHold,
   isAdding, onStartAdding, onStopAdding, allTags, activeFilterTagId,

@@ -1,3 +1,7 @@
+// The single Supabase client for the web app. Keys come from Vite env
+// (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY). The anon key is public; RLS
+// on every table is what keeps users' data apart.
+
 import { createClient } from '@supabase/supabase-js'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
@@ -35,6 +39,7 @@ export async function withSessionRetry(run) {
 // and don't emit a tasks realtime event, so after changing them we touch the
 // parent task to trigger the existing tasks UPDATE subscription on other devices,
 // which refetches the joined row (tags + subtask counts included).
+// Bump a task row so other devices refetch it after a subtask/tag change.
 export async function touchTask(taskId) {
   await withSessionRetry(() => supabase.from('tasks').update({ updated_at: new Date().toISOString() }).eq('id', taskId))
 }

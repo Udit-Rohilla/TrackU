@@ -1,3 +1,6 @@
+// ⌘K palette: jump to pages, run quick commands (theme etc.) and search tasks
+// by title. Opened from AppShell / PageHeader; mounted only while open.
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
@@ -22,6 +25,7 @@ const PAGES = [
 
 const STATUS_LABEL = { not_started: 'Not started', in_progress: 'In progress', on_hold: 'On hold', done: 'Done' }
 
+// session: Supabase session (for the task search). onClose: close the palette.
 export default function CommandPalette({ session, onClose }) {
   const navigate = useNavigate()
   const [query, setQuery]     = useState('')

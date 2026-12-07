@@ -1,3 +1,4 @@
+// Link hover card for the Tiptap editor (rendered by components/notes/NoteEditor.jsx), portalled to <body>.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence } from 'motion/react'
@@ -8,9 +9,11 @@ import { popover } from '../../lib/motion'
 // Google Docs-style link card: hover a link (or put the cursor in it / tap it on
 // iPhone) → a small card under it shows the URL. Click the URL to open it in a new
 // tab; Edit / Remove change it. ⌘/Ctrl-click a link opens it directly.
+// Only these schemes are ever opened; anything else (e.g. javascript:) is shown but not clickable.
 const SAFE = /^(https?:|mailto:|tel:)/i
 const safeHref = href => (SAFE.test(href || '') ? href : null)
 
+// Props: editor (Tiptap instance), onEdit() opens the link prompt after the link is selected.
 export default function LinkBubble({ editor, onEdit }) {
   const [at, setAt] = useState(null)          // { href, x, y, a }
   const hoverTimer = useRef(null)

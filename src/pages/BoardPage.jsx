@@ -1,3 +1,7 @@
+// Board page (/board): the Kanban view, one column per user status.
+// Loads tasks once, then stays live via Supabase realtime (lib/realtimeBatch).
+// Writes are optimistic; DB triggers keep tasks.status/status_id in sync, set
+// completed_at and log task_activity. Board rules mirror the iOS app (../TrackU-iOS).
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -47,6 +51,8 @@ const SORT_OPTS = [
   { id: 'created_at_desc', label: 'Date created ↓' },
 ]
 
+// Flattens a task row (with joined task_tags + subtasks) into the card shape:
+// tags[], subtask counts, total logged time and a running-timer flag.
 function normalizeTasks(data = []) {
   return data.map(task => ({
     ...task,
@@ -58,6 +64,7 @@ function normalizeTasks(data = []) {
   }))
 }
 
+// Board page. Props: session (Supabase auth session; its user id scopes queries).
 export default function BoardPage({ session }) {
   const toast = useToast()
   const nowMinute = useTick(60_000)
@@ -175,6 +182,7 @@ export default function BoardPage({ session }) {
   // supabase/functions/send-reminders — so they arrive with the app closed
   // and never twice from two devices.
 
+  // Full reload of the user's non-archived tasks (first load and on app resume).
   async function fetchTasks() {
     const { data } = await supabase
       .from('tasks')
@@ -186,6 +194,7 @@ export default function BoardPage({ session }) {
     setLoading(false)
   }
 
+  // Loads tags in strip order; resets the saved default filter if that tag is gone.
   async function fetchTags() {
     const { data } = await supabase.from('tags').select('*')
       .order('position', { ascending: true, nullsFirst: false })
@@ -199,6 +208,7 @@ export default function BoardPage({ session }) {
     }
   }
 
+  // Saves the new tag order as positions 100, 200, ... (one update per tag, errors ignored).
   async function handleTagsReorder(reordered) {
     setAllTags(reordered)
     await Promise.all(reordered.map((tag, i) =>
@@ -215,6 +225,7 @@ export default function BoardPage({ session }) {
     setNewTag(null)
   }
 
+  // Called by TaskModal after each save; merges the row into the board and the open modal.
   function handleTaskUpdate(updatedRaw) {
     const [normalized] = normalizeTasks([updatedRaw])
     setTasks(prev => prev.map(t => t.id === normalized.id ? { ...t, ...normalized } : t))
@@ -223,6 +234,7 @@ export default function BoardPage({ session }) {
     setEditingTask(prev => (prev ? { ...prev, ...normalized } : prev))
   }
 
+  // On close, refetch the task so its card shows final tags and subtask counts.
   async function handleModalClose() {
     const taskId = editingTask?.id
     setEditingTask(null)
@@ -234,6 +246,8 @@ export default function BoardPage({ session }) {
     }
   }
 
+  // Creates a task at the top of a column (smallest position - 1000).
+  // Adding straight into a Started column also starts its timer.
   async function handleAddTask(statusId, title, tagIds = []) {
     // statusId: a status (column) id; old callers may still pass a legacy key.
     const st = statuses.find(x => x.id === statusId) || statuses.find(x => x.legacy === statusId) || statuses[0]
@@ -274,6 +288,9 @@ export default function BoardPage({ session }) {
     localStorage.setItem('tracku_board_sort', sort)
   }
 
+  // Pause/resume from a card. in_progress -> on_hold banks the running seconds
+  // into time_spent_seconds and logs a time_logs row; on_hold -> in_progress
+  // restarts the timer. Only legacy `status` is written; the DB trigger fills status_id.
   async function handleToggleHold(task) {
     const now = new Date()
     if (task.status === 'in_progress') {
@@ -316,6 +333,7 @@ export default function BoardPage({ session }) {
     }
   }
 
+  // Orders one column by the chosen sort; 'position' is the hand-made order.
   function sortTaskList(list) {
     if (sortBy === 'position') return [...list].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     return [...list].sort((a, b) => {
@@ -475,6 +493,9 @@ export default function BoardPage({ session }) {
     }
   }
 
+  // Commits a drop. Cross-column: change status, place at the indicator,
+  // start/stop the timer. Same column: renumber positions (Custom order only).
+  // Both update the UI first and roll back via failDrop() if a write fails.
   async function handleDragEnd({ active, over }) {
     const indicator = indicatorRef.current   // ref always has latest value
     setActiveTask(null)
@@ -572,6 +593,7 @@ export default function BoardPage({ session }) {
         return [...rest, updated]
       })
 
+      // Send only timer fields that change; completed_at is left to the DB trigger.
       const dbUpdates = { ...statusPatch(target), position: newPosition }
       if (targetLegacy === 'in_progress') {
         if (!dragged.timer_started_at) dbUpdates.timer_started_at = optimistic.timer_started_at

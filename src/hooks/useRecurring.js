@@ -1,3 +1,7 @@
+// Recurring page data: the user's recurring tasks, live via realtime, plus
+// complete / undo / note actions and schedule labels. Date maths lives in
+// lib/recurrence.js (mirrors iOS Rec in Recurrence.swift) — don't duplicate it here.
+
 import { useState, useEffect, useRef } from 'react'
 import { useToday } from './useToday'
 import { useOnResume } from './useOnResume'
@@ -15,6 +19,7 @@ function ordinal(n) {
   return s[(v - 20) % 10] || s[v] || s[0]
 }
 
+// Drop duplicate rows (joins can repeat a task) and flatten tags.
 function normalizeRecurring(data = []) {
   const seen = new Set()
   return data
@@ -27,6 +32,7 @@ function normalizeRecurring(data = []) {
 
 export { getNextDueDate }
 
+// 'done_today' | 'overdue' | 'due_today' | 'due_tomorrow' | 'upcoming', in local time.
 export function getDueStatus(task) {
   const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -47,6 +53,7 @@ export function getDueStatus(task) {
   return 'upcoming'
 }
 
+// Human label for the schedule, e.g. "Every Mon, Wed" or "Monthly on the 3rd".
 export function getScheduleLabel(task) {
   switch (task.recurrence_type) {
     case 'daily': return 'Every day'
@@ -70,6 +77,7 @@ export function getScheduleLabel(task) {
   }
 }
 
+// Recurring tasks for the user, kept fresh at midnight, on resume and via realtime.
 export function useRecurring(session) {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)

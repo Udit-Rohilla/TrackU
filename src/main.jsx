@@ -1,3 +1,6 @@
+// Entry point: applies theme + reduce-motion before first paint, then mounts
+// <App> inside the router, React Query, motion and toast/dialog providers.
+
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

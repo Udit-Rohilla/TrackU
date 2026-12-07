@@ -1,3 +1,4 @@
+// Phone-only week strip at the top of the Today page. Respects the user's week-start setting (lib/weekStart).
 import { useNavigate } from 'react-router-dom'
 import { addDays, format, isSameDay, startOfDay, startOfWeek } from 'date-fns'
 import clsx from 'clsx'
@@ -11,6 +12,7 @@ export default function WeekStrip({ tasks }) {
   const today = startOfDay(new Date())
   const start = startOfWeek(today, weekOpts())
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  // Calendar reads location.state.date to open on that day.
   const open = (d) => navigate('/calendar', { state: { date: d.toISOString() } })
   return (
     <div className="md:hidden mb-3">

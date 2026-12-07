@@ -1,3 +1,5 @@
+// Stats page (/dashboard). Reads tasks, time_logs, recurring_history and tags straight from
+// Supabase (RLS limits rows to the signed-in user) and computes everything client-side.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { format, subDays, startOfDay, isSameDay } from 'date-fns'
 import clsx from 'clsx'
@@ -17,15 +19,19 @@ const PERIODS = [
   { id: 'month', label: 'Month', days: 30, cmp: 'previous 30 days' },
   { id: 'q', label: '3 months', days: 91, cmp: 'previous 3 months' },
 ]
+// One day in milliseconds.
 const DAY = 864e5
 
+// Seconds → "1h 05m" / "12m".
 function dur(sec) {
   if (!sec) return '0m'
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60)
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`
 }
+// Whole-number percent, or null when there is nothing to divide by.
 const pctOf = (a, b) => b ? Math.round(a / b * 100) : null
 
+// Stats route. Props: session. Refetches on period change, at midnight (useToday) and on app resume.
 export default function DashboardPage({ session }) {
   const uid = session.user.id
   const { statuses } = useStatuses(uid)
@@ -36,9 +42,12 @@ export default function DashboardPage({ session }) {
   const P = PERIODS.find(p => p.id === period) || PERIODS[0]
 
   async function load() {
+    // seq guards against out-of-order responses when the period is switched quickly.
     const id = ++seq.current
+    // Fetch two periods' worth so each number can be compared with the one before.
     const since = startOfDay(subDays(new Date(), P.days * 2 - 1)).toISOString()
     const [done, logs, routines, hist, active, tags] = await Promise.all([
+      // Relies on DB triggers: tasks.status mirrors status_id and completed_at is set on done.
       supabase.from('tasks').select('*, task_tags(tags(id, name, color))').eq('user_id', uid).eq('status', 'done').neq('archived', true).gte('completed_at', since),
       supabase.from('time_logs').select('task_id, started_at, ended_at, duration_seconds').eq('user_id', uid).gte('ended_at', since),
       supabase.from('tasks').select('*').eq('user_id', uid).eq('is_recurring', true).neq('archived', true),
@@ -58,6 +67,7 @@ export default function DashboardPage({ session }) {
 
   const s = useMemo(() => {
     if (!raw) return null
+    // "Canceled"-type custom statuses are stored as status 'done' too; exclude them from "done".
     const canceled = new Set(statuses.filter(st => st.type === 'canceled').map(st => st.id))
     const now = new Date()
     const end = now.getTime()
@@ -68,6 +78,7 @@ export default function DashboardPage({ session }) {
     const doneAt = t => new Date(t.completed_at).getTime()
     const cur = done.filter(t => inCur(doneAt(t))), prev = done.filter(t => inPrev(doneAt(t)))
 
+    // Seconds of a time log inside [from, to]. Logs with bad timestamps count whole by end time.
     const secs = (l, from, to) => {
       const a = new Date(l.started_at).getTime(), b = new Date(l.ended_at).getTime()
       if (!Number.isFinite(a) || !Number.isFinite(b)) return (b >= from && b <= to) ? (l.duration_seconds || 0) : 0
@@ -78,6 +89,7 @@ export default function DashboardPage({ session }) {
 
     // Routines: occurrences in each period.
     const logs = raw.routines.map(r => ({ r, log: buildLog(r, raw.hist, P.days * 2) }))
+    // [done, due] routine occurrences in a window. Today's not-yet-done run is not a miss.
     const occ = (from, to) => { let d = 0, a = 0; logs.forEach(({ log }) => log.forEach(e => { const t = e.date.getTime(); if (t >= from && t <= to && (!e.today || e.done)) { a++; if (e.done) d++ } })); return [d, a] }
     const [rd, ra] = occ(start, end), [prd, pra] = occ(pStart, start - 1)
 
@@ -97,6 +109,7 @@ export default function DashboardPage({ session }) {
         r: raw.hist.filter(h => h.was_completed !== false && new Date(h.completed_at).getTime() >= from && new Date(h.completed_at).getTime() <= to).length,
       }
     })
+    // Squash a series into n bins for the small KPI sparkline.
     const spark = (vals, n = 8) => { const out = Array(n).fill(0); vals.forEach((v, i) => { out[Math.min(n - 1, Math.floor(i / vals.length * n))] += v }); return out }
 
     // Time by tag + top tasks.
@@ -105,6 +118,7 @@ export default function DashboardPage({ session }) {
     raw.logs.forEach(l => {
       const sec = secs(l, start, end); if (!sec) return
       const t = tmap[l.task_id], tag = t?.task_tags?.[0]?.tags
+      // Time is attributed to the task's first tag only.
       const k = tag ? tag.id : 'none'
       byTag[k] = byTag[k] || { name: tag?.name || 'No tag', color: tag?.color || '#a1a1aa', sec: 0 }
       byTag[k].sec += sec

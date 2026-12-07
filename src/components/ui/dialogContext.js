@@ -1,3 +1,5 @@
+// Context + hook for the dialogs in Dialog.jsx (kept separate for fast refresh).
+
 import { createContext, useContext } from 'react'
 
 export const DialogContext = createContext(null)

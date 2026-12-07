@@ -1,3 +1,5 @@
+// Toast stack shown at the bottom of the screen. Call via useToast() (toastContext.js).
+
 import { useCallback, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
@@ -6,6 +8,7 @@ import { spring } from '../../lib/motion'
 
 import { ToastContext } from './toastContext'
 
+// Holds the toast queue and supplies toast(message, { tone, action }) to the app.
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
   const idRef = useRef(0)

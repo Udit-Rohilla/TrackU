@@ -1,3 +1,6 @@
+// Today page (/today): running task, in-progress, overdue, due-today and done-today lists, plus today's routines.
+// Loads open tasks + tasks completed today, then stays live via realtime (lib/realtimeBatch) and refetches on resume.
+// Writes set the legacy `status` text; DB triggers keep status_id / completed_at / task_activity in sync.
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { format, isToday, isBefore, startOfDay, endOfDay } from 'date-fns'
 import clsx from 'clsx'
@@ -29,8 +32,10 @@ import TodayRoutines from '../components/today/TodayRoutines'
 // In progress, Overdue, Due today, Done today (folded). Completing a task pops the
 // check, moves it to Done today and fills the progress bar; Undo puts it back.
 
+// Columns selected for every task read here (tags + subtask counts in one round trip).
 const SEL = '*, task_tags(tags(id, name, color)), subtasks(id, is_done)'
 
+// Flatten Supabase rows into the shape the UI uses (tags array, subtask counts, time logged, timer flag).
 function normalizeTasks(data = []) {
   return data.map(task => ({
     ...task,
@@ -41,6 +46,7 @@ function normalizeTasks(data = []) {
     isTimerActive:    !!task.timer_started_at,
   }))
 }
+// True for a task completed today (local time).
 const doneToday = t => t.status === 'done' && t.completed_at && isToday(new Date(t.completed_at))
 
 const SORT_OPTS = [
@@ -60,6 +66,7 @@ const FILTER_OPTS = [
 ]
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 }
 
+// Sort a copy of `list` by one of SORT_OPTS. Tasks without a deadline go last for "Due date".
 function sortTaskList(list, sortBy) {
   const l = [...list]
   if (sortBy === 'deadline') return l.sort((a, b) => !a.deadline ? (b.deadline ? 1 : 0) : !b.deadline ? -1 : new Date(a.deadline) - new Date(b.deadline))
@@ -70,6 +77,7 @@ function sortTaskList(list, sortBy) {
   return l
 }
 
+// Short due text for a row: date when overdue, time when due today, nothing for end-of-day deadlines.
 function dueLabel(task, overdue) {
   if (!task.deadline) return null
   const d = new Date(task.deadline)
@@ -78,6 +86,7 @@ function dueLabel(task, overdue) {
   return d.getHours() === 23 && d.getMinutes() === 59 ? null : format(d, 'p')
 }
 
+// Live h:mm:ss for the running task: saved seconds + time since timer_started_at. Ticks every second.
 function Clock({ task }) {
   const now = useTick(1000)
   const ms = (task.time_spent_seconds || 0) * 1000 + (task.timer_started_at ? Math.max(0, now - new Date(task.timer_started_at).getTime()) : 0)
@@ -123,6 +132,7 @@ const TodayRow = memo(function TodayRow({ task, status, overdue, completing, onO
   )
 })
 
+// Foldable list section with a header and count. tone="red" for Overdue.
 function Section({ label, count, tone, folded, onFold, children }) {
   return (
     <section className="mb-5">
@@ -136,6 +146,7 @@ function Section({ label, count, tone, folded, onFold, children }) {
   )
 }
 
+// Today route. Props: session.
 export default function TodayPage({ session }) {
   const [tasks, setTasks]             = useState([])
   const [allTags, setAllTags]         = useState([])
@@ -164,12 +175,16 @@ export default function TodayPage({ session }) {
   useEffect(() => { fetchData() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), [])
 
+  // Ref to the latest handleToggleHold so the "Working on" buttons never call a stale copy.
   const holdRef = useRef(null)
   useLayoutEffect(() => { holdRef.current = task => handleToggleHold(task) })
   const onOpenStable = useCallback(task => setEditingTask(task), [])
   const actions = useTaskActions({ setTasks, onOpen: onOpenStable })
 
   useEffect(() => {
+    // Realtime: drop rows that are archived or were done before today; merge others only if newer
+    // (isNewer stops an old echo overwriting a fresher local edit). Tags are kept from local state
+    // because realtime rows don't include the task_tags join.
     return subscribeTasks('today-tasks-realtime', session.user.id, {
       onRows: rows => setTasks(prev => {
         let next = prev
@@ -187,11 +202,13 @@ export default function TodayPage({ session }) {
   }, [session.user.id])
 
   async function fetchData() {
+    // fetchSeq ignores a slower, older response if fetchData runs twice.
     const reqId = ++fetchSeq.current
     const since = startOfDay(new Date()).toISOString()
     const [{ data: taskData }, { data: tagData }] = await Promise.all([
       supabase.from('tasks').select(SEL)
         .eq('user_id', session.user.id)
+        // Everything not done, plus anything completed since local midnight.
         .or(`status.neq.done,completed_at.gte.${since}`)
         .order('deadline', { ascending: true, nullsFirst: false }),
       supabase.from('tags').select('*').order('position', { ascending: true, nullsFirst: false }).order('name'),
@@ -209,8 +226,10 @@ export default function TodayPage({ session }) {
     setNewTitle('')
     const colTasks = tasks.filter(t => t.status === 'not_started')
     const minPos   = colTasks.length ? Math.min(...colTasks.map(t => t.position ?? 0)) : 0
+    // New tasks go to the top of Not started and are due at the end of today.
     const payload = { user_id: session.user.id, title, status: 'not_started', position: minPos - 1000, deadline: endOfDay(new Date()).toISOString() }
     let { data, error } = await supabase.from('tasks').insert(payload).select(SEL).single()
+    // One retry after refreshing the session (tokens can expire while the tab sleeps).
     if (error) {
       await recoverSession()
       ;({ data } = await supabase.from("tasks").insert(payload).select(SEL).single())
@@ -237,6 +256,7 @@ export default function TodayPage({ session }) {
     setEditingTask(prev => (prev ? { ...prev, ...normalized } : prev))
   }
 
+  // Refetch on close; drop the task if the modal archived it or it is no longer "today".
   async function handleModalClose() {
     const taskId = editingTask?.id
     setEditingTask(null)
@@ -248,6 +268,8 @@ export default function TodayPage({ session }) {
     else setTasks(prev => prev.map(t => t.id === normalized.id ? normalized : t))
   }
 
+  // Pause / resume the running task. Pausing banks elapsed seconds into time_spent_seconds and
+  // writes a time_logs row (used by Stats). Optimistic local update first, then the DB write.
   async function handleToggleHold(task) {
     const now = new Date()
     if (task.status === 'in_progress') {
@@ -265,6 +287,7 @@ export default function TodayPage({ session }) {
     }
   }
 
+  // Map a task to its custom status (user_statuses) for icons; doneStatus is the user's "done" status.
   const statusOf = useCallback(task => statuses.find(s => s.id === statusIdOf(task, statuses)), [statuses])
   const doneStatus = statuses.find(s => s.legacy === 'done') || statuses.find(s => s.type === 'completed')
 
@@ -282,6 +305,7 @@ export default function TodayPage({ session }) {
     if (!doneStatus || isReduced()) return go()
     clearTimeout(timers.current[task.id])
     setCompleting(c => ({ ...c, [task.id]: doneStatus }))
+    // 420 ms lets the check-pop animation play before the row moves to Done today.
     timers.current[task.id] = setTimeout(go, 420)
   }, [actions, doneStatus, statusOf, toast])
   const reopen = useCallback(task => actions.setStatus(task, 'not_started'), [actions])
@@ -305,6 +329,7 @@ export default function TodayPage({ session }) {
   const filtered = tasks.filter(matches)
   const open = filtered.filter(t => t.status !== 'done' || completing[t.id])
   const active = open.filter(t => t.status === 'in_progress' || t.status === 'on_hold')
+  // "Working on" card: the task with a running timer, else an on-hold task that has logged time.
   const now = active.find(t => t.timer_started_at) || active.find(t => t.status === 'on_hold' && t.time_spent_seconds) || null
   const sections = {
     in_progress: sortTaskList(active.filter(t => t !== now), sortBy),

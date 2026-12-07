@@ -1,3 +1,6 @@
+// Note editor pane for pages/NotesPage.jsx: title + Tiptap body, toolbar, pin/trash, autosave.
+// Content is saved as Tiptap JSON (notes.content) plus plain_text for list previews and search;
+// the iOS app reads the same columns, so keep that format stable.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -15,6 +18,7 @@ import LinkBubble from './LinkBubble'
 import { linkPasteHandler, insertShortLink } from '../../lib/linkPaste'
 import { useDialog } from '../ui/dialogContext'
 
+// Autosave debounce after the last keystroke.
 const SAVE_MS = 700
 
 // Rich-text doc editor. Title + Tiptap body, debounced autosave (flushed on
@@ -27,10 +31,13 @@ export default function NoteEditor({ noteId, listNote, actions, onBack, showBack
   return <Editor key={noteId} note={note} listNote={listNote} actions={actions} onBack={onBack} showBack={showBack} crumb={crumb} listHidden={listHidden} onToggleList={onToggleList} />
 }
 
+// Centered placeholder text while loading or on error.
 function Empty({ text }) {
   return <div className="flex-1 flex items-center justify-center text-meta text-gray-500">{text}</div>
 }
 
+// The real editor, mounted once the full note has loaded. `listNote` (from the list cache) is
+// preferred for pinned/trashed so realtime changes show without refetching the full note.
 function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, onToggleList }) {
   const qc = useQueryClient()
   const dialog = useDialog()
@@ -42,6 +49,8 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
   const trashed = !!(listNote?.deleted_at ?? note.deleted_at)
   const pinned = listNote?.pinned ?? note.pinned
 
+  // flush: send all queued changes now. Kept in a ref (refreshed every render) so timers and
+  // unmount handlers always call the latest version. On failure the patch is re-queued.
   const flush = useRef(null)
   useLayoutEffect(() => { flush.current = async () => {
     clearTimeout(timer.current)
@@ -54,6 +63,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     if (!ok) { pending.current = { ...patch, ...pending.current }; setStatus('error'); return }
     setStatus(Object.keys(pending.current).length ? 'dirty' : 'saved')
   } })
+  // Merge a change into the pending patch and restart the debounce timer.
   const queue = patch => {
     pending.current = { ...pending.current, ...patch }
     setStatus('dirty')
@@ -96,10 +106,12 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     return () => {
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', onUnload)
+      // Leaving a brand-new note with nothing typed deletes it.
       flush.current().then(() => actions.discardIfEmpty(id))
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Add / edit / remove a link via the prompt dialog. An empty URL removes the link.
   async function setLink() {
     const prev = editor.getAttributes('link').href || ''
     const { from, to } = editor.state.selection
@@ -132,6 +144,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
   const statusText = { saved: 'Saved', dirty: 'Saving…', saving: 'Saving…', error: 'Offline — will retry' }[status]
   useEffect(() => {
     if (status !== 'error') return
+    // After a failed save, retry every 4 s until it succeeds.
     const t = setTimeout(() => flush.current(), 4000)
     return () => clearTimeout(t)
   }, [status])

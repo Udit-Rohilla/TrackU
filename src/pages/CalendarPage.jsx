@@ -1,3 +1,6 @@
+// Calendar page (/calendar): week or month view of tasks by deadline, plus a day list.
+// Desktop (>=1280px) shows grid + side day list; smaller screens use swipeable phone views.
+// Data comes from useCalendarData (tasks, routine history, tags). View/filter choices persist in localStorage.
 import { useState, useRef, useMemo } from 'react'
 import { format, addMonths, subMonths, addWeeks, subWeeks, startOfWeek, endOfWeek, startOfDay, isSameDay, isSameMonth } from 'date-fns'
 import clsx from 'clsx'
@@ -15,12 +18,14 @@ import Segmented from '../components/ui/Segmented'
 import { useLocation } from 'react-router-dom'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+// Options for the "Display" popover. Filter logic lives in `filtered` below.
 const STATUS_FILTERS = [
   { id: 'all', label: 'Any status' }, { id: 'in_progress', label: 'In progress' },
   { id: 'overdue', label: 'Overdue' }, { id: 'done', label: 'Done' },
 ]
 const RECURRING_FILTERS = [{ id: 'all', label: 'All tasks' }, { id: 'recurring', label: 'Recurring only' }, { id: 'one_time', label: 'One-time only' }]
 
+// Calendar route. Props: session (Supabase session).
 export default function CalendarPage({ session }) {
   const { tasks, allTags, loading, handleTaskUpdate, addTask } = useCalendarData(session)
   const { statuses } = useStatuses(session.user.id)
@@ -40,6 +45,8 @@ export default function CalendarPage({ session }) {
   const toggleFold = () => setFoldState(v => { localStorage.setItem('tracku_cal_fold_routines', v ? '0' : '1'); return !v })
   const [statusFilter, setStatusFilter] = useState(() => localStorage.getItem('tracku_cal_status') || 'all')
 
+  // Apply tag / type / status filters. `_isHistory` rows are past routine completions
+  // (not real tasks), so they only show when the filters could include done recurring items.
   const filtered = useMemo(() => tasks.filter(t => {
     if (t._isHistory) return recurringFilter !== 'one_time' && statusFilter !== 'in_progress' && statusFilter !== 'overdue' && tagFilter === 'all'
     if (tagFilter !== 'all' && !t.tags?.some(tag => tag.id === tagFilter)) return false
@@ -51,6 +58,7 @@ export default function CalendarPage({ session }) {
     return true
   }), [tasks, tagFilter, recurringFilter, statusFilter])
 
+  // Direction of the last page step (+1 / -1), read by SwipePager to slide the right way.
   const pageDir = useRef(0)
   const step = n => {
     pageDir.current = n
@@ -58,15 +66,18 @@ export default function CalendarPage({ session }) {
   }
   const goToday = () => { const t = new Date(); setAnchor(t); setSelected(startOfDay(t)) }
   const changeView = v => { setView(v); localStorage.setItem('tracku_calendar_view', v) }
+  // In month view, picking a day in another month also pages to that month.
   const select = day => { setSelected(day); if (!isSameMonth(day, anchor) && view === 'month') { pageDir.current = day > anchor ? 1 : -1; setAnchor(day) } }
   const setRec = v => { setRecurringFilter(v); localStorage.setItem('tracku_cal_recurring', v) }
   const setStat = v => { setStatusFilter(v); localStorage.setItem('tracku_cal_status', v) }
 
+  // TaskModal sends raw rows (task_tags join); flatten tags so the open modal stays in sync.
   function onModalUpdate(raw) {
     handleTaskUpdate(raw)
     const tags = (raw.task_tags || []).map(tt => tt.tags).filter(Boolean)
     setInspected(prev => (prev ? { ...prev, ...raw, tags } : prev))
   }
+  // Refetch the task once on close so subtasks/tags edited in the modal are fresh in the grid.
   async function onModalClose() {
     const id = inspected?.id
     setInspected(null)
@@ -77,6 +88,7 @@ export default function CalendarPage({ session }) {
 
   const range = view === 'month' ? format(anchor, 'MMMM yyyy') : `${format(startOfWeek(anchor, weekOpts()), 'MMM d')} – ${format(endOfWeek(anchor, weekOpts()), 'MMM d, yyyy')}`
   const displayActive = recurringFilter !== 'all' || statusFilter !== 'all' || !fold
+  // "New task" just focuses the day list's add input (desktop aside or phone list).
   const newTask = () => { setSelected(s => s || startOfDay(new Date())); requestAnimationFrame(() => document.querySelector('[data-cal-add] input, label input[placeholder^="Add a task for"]')?.focus()) }
 
   if (loading) return <div className="flex items-center justify-center h-full text-sm text-gray-500">Loading…</div>
@@ -170,6 +182,7 @@ export default function CalendarPage({ session }) {
         <div className="flex items-center gap-2">{seg}<div className="flex-1 min-w-0">{chips}</div></div>
       </div>
       <div className="flex-1 overflow-y-auto border-t border-gray-100 dark:border-white/[0.06] pb-28">
+        {/* pageKey changes on every week/month step so SwipePager animates the new page in. */}
         <SwipePager className="min-h-full" pageKey={view + format(view === 'week' ? startOfWeek(anchor, weekOpts()) : anchor, 'yyyy-MM')+ (view === 'week' ? format(startOfWeek(anchor, weekOpts()), 'dd') : '')} dirRef={pageDir} onNext={() => step(1)} onPrev={() => step(-1)}>
           {view === 'week'
             ? <PhoneWeek fold={fold} openDay={fromDay ? new Date(fromDay) : null} key={format(startOfWeek(anchor, weekOpts()), 'yyyy-MM-dd')} date={anchor} tasks={filtered} statuses={statuses} onOpen={setInspected} onAdd={addTask} />

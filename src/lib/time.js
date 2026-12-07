@@ -1,3 +1,6 @@
+// Time-tracking helpers shared by task cards, the board and the timer.
+
+// Total tracked ms: saved seconds plus the running session, if any.
 export function computeTimeLogged(task) {
   let ms = (task.time_spent_seconds || 0) * 1000
   if (task.timer_started_at) ms += Date.now() - new Date(task.timer_started_at).getTime()

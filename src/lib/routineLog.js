@@ -37,6 +37,7 @@ export function lastRuns(log, n = 7) {
   return log.filter(e => !e.today || e.done).slice(0, n).reverse()
 }
 
+// Share of finished occurrences that were done (0..1), or null if none.
 export function rate(log) {
   const past = log.filter(e => !e.today || e.done)
   return past.length ? Math.round(past.filter(e => e.done).length / past.length * 100) : null
@@ -50,6 +51,7 @@ export function weekRate(logs) {
   return all ? Math.round(done / all * 100) : null
 }
 
+// recurring_history rows for the last `days` days (one task if taskId given).
 export function fetchHistory(uid, days = 84, taskId) {
   const since = new Date(Date.now() - (days + 7) * DAY).toISOString()
   let q = supabase.from('recurring_history').select('*').eq('user_id', uid).gte('completed_at', since).order('completed_at', { ascending: false })

@@ -1,3 +1,6 @@
+// App shell for a signed-in user: sidebar (desktop), phone tab bar, routes and the ⌘K palette.
+// Rendered by App.jsx once a Supabase session exists; every page gets `session` as a prop.
+// Also keeps user_settings.timezone current (server-side reminders depend on it).
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -50,10 +53,12 @@ const NAV_GROUPS = [
   },
 ]
 
+// Routes we remember in localStorage ('tracku_last_tab') to reopen on next launch.
 const LAST_TABS = ['/', '/today', '/calendar', '/notes', '/recurring', '/dashboard', '/settings']
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
+// Sidebar brand mark.
 function Logo() {
   return (
     <div className="flex items-center gap-2.5">
@@ -65,6 +70,7 @@ function Logo() {
   )
 }
 
+// One sidebar nav link; `end` on "/" so Board isn't highlighted on every route.
 function SideLink({ to, label, icon: Icon }) {
   return (
     <NavLink
@@ -92,6 +98,7 @@ function SideLink({ to, label, icon: Icon }) {
   )
 }
 
+// Root layout for the signed-in app. Props: session (Supabase auth session).
 export default function AppShell({ session }) {
   const initials = session.user.email?.slice(0, 2).toUpperCase()
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -135,6 +142,7 @@ export default function AppShell({ session }) {
   // Page headers' search buttons open the palette.
   useEffect(() => {
     const open = () => setPaletteOpen(true)
+    // Any page can open the palette with window.dispatchEvent(new Event('tracku:palette')).
     window.addEventListener('tracku:palette', open)
     return () => window.removeEventListener('tracku:palette', open)
   }, [])

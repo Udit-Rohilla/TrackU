@@ -1,3 +1,7 @@
+// Task window: the sheet (phone) / dialog (desktop) for editing one task.
+// Opened from the Board and other pages via LazyTaskModal. Every field saves
+// on change through persist() (queued, one at a time). DB triggers sync
+// status/status_id, set completed_at and log task_activity. Mirrors iOS (../TrackU-iOS).
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import clsx from 'clsx'
 import { supabase, recoverSession, touchTask, withSessionRetry } from '../../lib/supabase'
@@ -40,6 +44,7 @@ const WEEKDAYS = [
 ]
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
+// ISO timestamp -> "YYYY-MM-DDTHH:MM" in local time, for <input type="datetime-local">.
 function toLocalInput(iso) {
   if (!iso) return ''
   const d = new Date(iso)
@@ -47,6 +52,9 @@ function toLocalInput(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+// Edit window for one task.
+// Props: task (normalized row with task_tags), allTags, onClose,
+// onTaskUpdate(row) after each save, onArchive(taskId) after delete.
 export default function TaskModal({ task, allTags, onClose, onTaskUpdate, onArchive }) {
   const { statuses } = useStatuses(task.user_id)
   const toast = useToast()
@@ -189,6 +197,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     return run.catch(err => { console.error('persist threw:', err); return false })
   }
 
+  // One task update (retried once after a session refresh); reports the new row upward.
   async function doPersist(updates) {
     setSaving(true)
     const sel = '*, task_tags(tags(id, name, color)), subtasks(id, is_done)'
@@ -238,6 +247,10 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     handleFieldChange('status', legacyOf(st), extra)
   }
 
+  // Saves one field. Status changes also run the timer rules: entering
+  // in_progress starts the timer; leaving it banks the seconds and logs a
+  // time_logs row (only after the task update lands). Turning recurring on
+  // fills in a default type and a reminder time of "now".
   function handleFieldChange(field, value, extra = {}) {
     setForm(prev => ({ ...prev, [field]: value }))
     if (field === 'status') {
@@ -396,6 +409,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     setEditSubtaskTitle(sub.title)
   }
 
+  // Reorder subtasks; positions are rewritten as 0..n-1 for every row.
   async function handleSubtaskDragEnd(event) {
     const { active, over } = event
     if (!over || active.id === over.id) return
@@ -688,6 +702,8 @@ const [selectedTagIds, setSelectedTagIds] = useState(
     </>
   )
 
+  // "Delete" is a soft delete: sets archived = true (Undo flips it back;
+  // the board picks that up via realtime).
   const archiveTask = async () => {
     if (archiving) return
                     setArchiving(true)
@@ -874,6 +890,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
   )
 }
 
+// Small uppercase field label used in the properties panel.
 function Label({ children }) {
   return (
     <p className="text-[12px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
@@ -882,6 +899,7 @@ function Label({ children }) {
   )
 }
 
+// One draggable subtask row: checkbox, title (inline edit) and delete.
 function SortableSubtaskRow({ sub, isEditing, editTitle, onEditTitleChange, onToggle, onStartEdit, onCommitEdit, onCancelEdit, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: sub.id })
   return (

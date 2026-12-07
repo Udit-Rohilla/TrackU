@@ -1,3 +1,5 @@
+// Shared header used at the top of each page (title, count, search, add).
+
 import { Search, Plus } from 'lucide-react'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)

@@ -1,3 +1,7 @@
+/* Global styles: Tailwind layers, focus ring, motion tokens, the grey scale
+   used by tailwind.config.js (light/dark), and shared component classes.
+   Imported once by main.jsx. */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

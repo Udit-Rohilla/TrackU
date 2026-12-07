@@ -1,5 +1,9 @@
+// Shared realtime plumbing for the tasks table: one select shape, batched
+// refetches, and an ordering guard. Used by Board, Calendar, Recurring, etc.
+
 import { supabase } from './supabase'
 
+// Columns + joins every task list loads (tags and subtask done counts).
 export const TASK_SELECT = '*, task_tags(tags(id, name, color)), subtasks(id, is_done)'
 
 // Collects task ids from realtime events and refetches them in ONE query per

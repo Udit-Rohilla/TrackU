@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { isReduced } from '../../lib/reduceMotion'
 
-// Phone Board: segmented switcher for the three columns. The highlight follows
+// Phone Board: segmented switcher for the visible columns. The highlight follows
 // the column pager 1:1 while you swipe (driven by scroll position, no re-render
 // per frame); tap a segment to jump to that column. Hidden on desktop.
 export default function ColumnTabs({ columns, counts, scrollerRef }) {

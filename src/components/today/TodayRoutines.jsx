@@ -1,3 +1,5 @@
+// "Routines" section shown inside the Today page (pages/TodayPage.jsx).
+// Uses the same useRecurring hook as the Routines page, so ticking here updates recurring_history the same way.
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { ChevronRight } from 'lucide-react'
@@ -14,6 +16,7 @@ export default function TodayRoutines({ session }) {
   const list = tasks
     .map(t => ({ t, s: getDueStatus(t) }))
     .filter(x => x.s === 'overdue' || x.s === 'due_today' || x.s === 'done_today')
+    // Not-done first, then by reminder time (routines without one go last).
     .sort((a, b) => (a.s === 'done_today') - (b.s === 'done_today') || (a.t.recurring_reminder_minutes ?? 9999) - (b.t.recurring_reminder_minutes ?? 9999))
   if (!list.length) return null
   const done = list.filter(x => x.s === 'done_today').length

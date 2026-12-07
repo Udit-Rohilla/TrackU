@@ -1,3 +1,5 @@
+// Wraps the app in MotionConfig so every motion animation respects Settings → Reduce motion.
+
 import { useEffect, useState } from 'react'
 import { MotionConfig } from 'motion/react'
 import { isReduced } from '../../lib/reduceMotion'

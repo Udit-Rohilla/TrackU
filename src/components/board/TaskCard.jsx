@@ -1,3 +1,6 @@
+// Board task card. TaskCard = draggable wrapper with hold menu, pickers and the
+// completion animation; TaskCardDisplay = pure visuals (also used in the drag overlay).
+// Status writes go through useTaskActions (optimistic; DB triggers do the rest).
 import { useSortable } from '@dnd-kit/sortable'
 import { format, formatDistanceToNow } from 'date-fns'
 import clsx from 'clsx'
@@ -16,6 +19,7 @@ import { statusItems, priorityItems, PRIORITIES } from './statusItems'
 import { isReduced } from '../../lib/reduceMotion'
 
 
+// 'overdue' past the deadline, 'urgent' within 2 hours, else null.
 function getUrgency(task, now) {
   if (task.status === 'done' || !task.deadline) return null
   const diff = new Date(task.deadline) - now
@@ -31,6 +35,8 @@ function formatDeadline(deadline, urgency) {
   return { text: `Due ${format(due, 'MMM d')}`, cls: 'text-gray-500 dark:text-gray-400' }
 }
 
+// Card visuals. Props: task (normalized), status (row for the icon),
+// onPick(kind, el) opens a picker, completing = status being animated in, isOverlay for the drag copy.
 export const TaskCardDisplay = memo(function TaskCardDisplay({ task, isDragging, isOverlay, onHold, status, onPick, completing }) {
   // Deadline colours change over time; one shared minute clock for all cards.
   const now      = useTick(60_000)
@@ -152,6 +158,8 @@ export const TaskCardDisplay = memo(function TaskCardDisplay({ task, isDragging,
   )
 })
 
+// Draggable card. Props: task, onCardClick(task) opens TaskModal, onHold(task) pauses/resumes.
+// Needs TaskActionsProvider above it for the menu and pickers.
 function TaskCard({ task, onCardClick, onHold }) {
   const actions = useTaskActionsContext()
   const { statuses } = useStatuses(task.user_id)

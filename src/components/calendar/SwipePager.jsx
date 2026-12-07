@@ -9,12 +9,15 @@ import { isReduced } from '../../lib/reduceMotion'
 // The page follows the finger 1:1, then either springs back or slides out while
 // the next page springs in from the other side. Vertical scrolling is untouched
 // (axis lock after 8 px). `pageKey` changes when the period changes (gesture or
+// Props: pageKey, onNext(), onPrev(), dirRef (ref the parent sets to +1/-1 before a step),
+// children (the page), className. Used by pages/CalendarPage.jsx on phones.
 // the header arrows); `dir` (+1 next, −1 prev) says which side the new page enters from.
 const reduced = () => isReduced()
 
 export default function SwipePager({ pageKey, onNext, onPrev, dirRef, children, className }) {
   const ref = useRef(null)
   const x = useMotionValue(0)
+  // Latest onNext/onPrev, so the touch listeners below never need re-binding.
   const cb = useRef({})
   useLayoutEffect(() => { cb.current = { onNext, onPrev } })
   const first = useRef(true)
@@ -34,6 +37,7 @@ export default function SwipePager({ pageKey, onNext, onPrev, dirRef, children, 
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    // Plain DOM touch listeners (not React) so touchmove can be non-passive and call preventDefault.
     let sx = 0, sy = 0, axis = null, tracking = false, lastX = 0, lastT = 0, vel = 0, busy = false
     const onStart = e => {
       if (e.touches.length !== 1 || busy) { tracking = false; return }
@@ -50,6 +54,7 @@ export default function SwipePager({ pageKey, onNext, onPrev, dirRef, children, 
       if (axis !== 'x') return
       e.preventDefault()
       const now = performance.now()
+      // Smoothed horizontal velocity in px/s (mostly the latest sample).
       if (now > lastT) vel = vel * 0.2 + ((t.clientX - lastX) / (now - lastT)) * 1000 * 0.8
       lastX = t.clientX; lastT = now
       x.set(dx)
@@ -59,12 +64,15 @@ export default function SwipePager({ pageKey, onNext, onPrev, dirRef, children, 
       tracking = false
       if (axis !== 'x') return
       const w = el.offsetWidth || 375, v = x.get()
+      // Page when dragged past 22% of the width, or flung fast (>500 px/s) at least 30 px.
       const go = Math.abs(v) > w * 0.22 || (Math.abs(vel) > 500 && Math.abs(v) > 30)
       const dir = v < 0 ? 1 : -1   // drag left → next
+      // Snap back if not far enough, or if flung back the other way.
       if (!go || Math.sign(vel || v) !== -dir && Math.abs(vel) > 500) {
         animate(x, 0, reduced() ? { duration: 0.12 } : { ...spring.sheet, velocity: vel })
         return
       }
+      // Slide the old page out, then tell the parent to change period (new pageKey slides in above).
       busy = true
       animate(x, -dir * w, { type: 'spring', visualDuration: 0.22, bounce: 0, velocity: vel }).then(() => {
         busy = false

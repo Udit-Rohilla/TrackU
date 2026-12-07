@@ -1,3 +1,6 @@
+// Bottom tab bar on phones: main tabs, a quick-add button, and a More sheet.
+// Hidden on desktop (the sidebar takes over). Rendered by AppShell.
+
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, useDragControls } from 'motion/react'
@@ -24,6 +27,7 @@ const MORE = [
   { to: '/settings', label: 'Settings', icon: Settings, desc: 'Theme, tags, account' },
 ]
 
+// Drag-to-dismiss sheet used by More and Quick add.
 function Sheet({ onClose, label, children }) {
   const panel = useRef(null)
   const drag = useDragControls()
@@ -54,6 +58,7 @@ function Sheet({ onClose, label, children }) {
   )
 }
 
+// Quick add a task from anywhere on the phone.
 function QuickAdd({ onClose }) {
   const navigate = useNavigate()
   const toast = useToast()

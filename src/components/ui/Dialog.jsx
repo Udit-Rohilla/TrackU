@@ -1,3 +1,5 @@
+// App-wide confirm / prompt dialogs. Call them via useDialog() (dialogContext.js).
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
@@ -23,6 +25,7 @@ export function DialogProvider({ children }) {
   )
 }
 
+// Renders one request; finish(value) resolves the caller's promise.
 function DialogView({ req, finish }) {
   const [value, setValue] = useState(req.value ?? '')
   const inputRef = useRef(null)

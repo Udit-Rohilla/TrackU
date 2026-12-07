@@ -1,3 +1,7 @@
+// Root component: watches the Supabase auth session and routes between the
+// sign-in page, the password-reset screen and the signed-in AppShell.
+// Mounted by main.jsx inside the router and global providers.
+
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { supabase } from './lib/supabase'
@@ -6,6 +10,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 
+// session: undefined = still loading, null = signed out, object = signed in.
 export default function App() {
   const [session, setSession] = useState(undefined)
   // Arrived from a "reset password" email → show the new-password screen first.

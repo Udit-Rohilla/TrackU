@@ -1,3 +1,6 @@
+// Routines page (/recurring): recurring tasks grouped by Overdue / Due today / Done today / Coming up.
+// Data and writes go through hooks/useRecurring (tasks with is_recurring + recurring_history).
+// Due/streak rules must match the iOS app in ../TrackU-iOS.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import clsx from 'clsx'
@@ -26,14 +29,17 @@ const SECTIONS = [
   { id: 'done', label: 'Done today' },
   { id: 'up', label: 'Coming up' },
 ]
+// Map getDueStatus() output to one of the SECTIONS ids.
 const sectionOf = s => s === 'overdue' ? 'overdue' : s === 'due_today' ? 'due' : s === 'done_today' ? 'done' : 'up'
 
+// Reminder time ("H:mm") from recurring_reminder_minutes (minutes after midnight), or null.
 function timeLabel(task) {
   const m = task.recurring_reminder_minutes
   if (m == null) return null
   return format(new Date(2000, 0, 1, Math.floor(m / 60), m % 60), 'H:mm')
 }
 
+// Row of small squares: filled = done, outlined = missed, for the last few runs.
 function Squares({ runs }) {
   if (!runs.length) return null
   return (
@@ -46,6 +52,8 @@ function Squares({ runs }) {
   )
 }
 
+// One routine row. Swipe right or tap the circle to mark done; tap the row to open TaskModal.
+// `noting` shows the inline "Add a note?" field right after ticking.
 function Row({ task, log, onTick, onOpen, noting, onNote }) {
   const status = getDueStatus(task)
   const sec = sectionOf(status)
@@ -70,6 +78,7 @@ function Row({ task, log, onTick, onOpen, noting, onNote }) {
         <div role="button" tabIndex={0} onClick={() => onOpen(task)} onKeyDown={e => { if (e.key === 'Enter') onOpen(task) }}
           className="grid grid-cols-[26px_1fr] md:grid-cols-[26px_1fr_auto] gap-x-3 gap-y-1.5 items-center px-1.5 md:px-1 py-3 border-b border-gray-100 dark:border-white/[0.06] bg-white dark:bg-gray-950 hover:bg-gray-50 dark:hover:bg-white/[0.03] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-400">
           <button type="button" aria-label={done ? 'Done today' : 'Mark done'} disabled={done}
+            // Show the check animation first, then mark done (the row then moves to "Done today").
             onClick={e => { e.stopPropagation(); if (done) return; setPopping(true); setTimeout(() => { setPopping(false); onTick(task) }, 260) }}
             className={clsx('w-[22px] h-[22px] rounded-full grid place-items-center transition-colors relative before:absolute before:-inset-2.5 before:content-[""]',
               done || popping ? 'bg-accent-600 dark:bg-accent-500 check-pop' : sec === 'overdue' ? 'border-[1.8px] border-red-500' : 'border-[1.8px] border-gray-400 dark:border-gray-500 hover:border-accent-500')}>
@@ -100,6 +109,7 @@ function Row({ task, log, onTick, onOpen, noting, onNote }) {
   )
 }
 
+// Routines route. Props: session.
 export default function RecurringPage({ session }) {
   const { tasks, history, loading, markDone, noteToday, addTask, handleTaskUpdate, handleArchive } = useRecurring(session)
   const toast = useToast()
@@ -115,6 +125,7 @@ export default function RecurringPage({ session }) {
     supabase.from('tags').select('*').order('position', { ascending: true, nullsFirst: false }).order('name').then(({ data }) => setAllTags(data || []))
   }, [])
 
+  // Per-routine run log over the last 84 days (12 weeks), from recurring_history.
   const logs = useMemo(() => Object.fromEntries(tasks.map(t => [t.id, buildLog(t, history, 84)])), [tasks, history])
   const shown = tasks.filter(t => freq === 'all' || t.recurrence_type === freq)
   const bySec = Object.fromEntries(SECTIONS.map(s => [s.id, []]))
@@ -127,6 +138,7 @@ export default function RecurringPage({ session }) {
   const bestTask = tasks.find(t => (t.streak_count || 0) === best && best > 0)
   const week = useMemo(() => weekRate(tasks.map(t => logs[t.id] || [])), [tasks, logs])
 
+  // Mark done, then offer a note and an Undo toast (res.undo reverses the write).
   async function tick(task) {
     const res = await markDone(task.id, '')
     if (!res || res.error) { toast("Couldn't mark that done — check your connection", { tone: 'error' }); return }
@@ -145,10 +157,12 @@ export default function RecurringPage({ session }) {
     if (!ok) { setNewTitle(t); toast("Couldn't add the routine — check your connection", { tone: 'error' }) }
   }
 
+  // Keep the open modal's tags if the update payload didn't carry them.
   function handleModalUpdate(updatedRaw) {
     handleTaskUpdate(updatedRaw)
     setEditingTask(prev => prev ? { ...prev, ...updatedRaw, tags: updatedRaw.tags?.length ? updatedRaw.tags : prev.tags } : prev)
   }
+  // Refetch on close so tags/subtasks changed inside the modal show in the list.
   async function handleModalClose() {
     const taskId = editingTask?.id
     setEditingTask(null)

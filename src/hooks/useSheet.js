@@ -1,3 +1,7 @@
+// Bottom-sheet behaviour for phones: spring in, drag down to dismiss, animate out.
+// Used by components/ui/BottomSheet and panels that become sheets on mobile.
+// Writes styles directly (no React state) so drags stay at 60fps.
+
 import { useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { animate } from 'motion'
 import { spring } from '../lib/motion'

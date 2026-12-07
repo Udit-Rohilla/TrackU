@@ -26,6 +26,7 @@ function change(kind, from, to) {
     default: return null
   }
 }
+// Sentence for one task_activity row.
 function describe(a) {
   switch (a.kind) {
     case 'created': return <>created the task</>
@@ -38,6 +39,9 @@ function describe(a) {
 }
 const COLLAPSIBLE = new Set(['status', 'priority', 'title', 'deadline'])
 
+// Activity feed + comment box for one task. Props: task (needs id, user_id).
+// task_activity rows are written by DB triggers; this component only reads them
+// and adds local "comment edited/deleted" events optimistically.
 export default function TaskActivity({ task }) {
   const toast = useToast()
   const [items, setItems] = useState(null)   // null = loading
@@ -86,6 +90,7 @@ export default function TaskActivity({ task }) {
     const body = text.trim()
     if (!body || busy) return
     setBusy(true)
+    // Client-made id so the local row and the DB row match without a refetch.
     const row = { id: crypto.randomUUID(), task_id: task.id, user_id: task.user_id, body }
     const { error } = await withSessionRetry(() => supabase.from('task_comments').insert(row))
     setBusy(false)

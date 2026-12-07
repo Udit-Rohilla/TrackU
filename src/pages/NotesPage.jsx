@@ -1,3 +1,6 @@
+// Notes page (/notes): folder switcher, note list and the Tiptap editor (components/notes/NoteEditor).
+// Data is React Query + Supabase via hooks/useNotes (notes, note_folders); useNotesRealtime pushes
+// changes from other devices (incl. the iOS app) into the cache. Deleting a note soft-deletes (deleted_at).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence } from 'motion/react'
@@ -19,6 +22,7 @@ import {
 } from '../hooks/useNotes'
 import { spring } from '../lib/motion'
 
+// Built-in views shown above the user's folders. Their ids share the ?f= param with folder ids.
 const SMART = [
   { id: 'all',    label: 'All notes', icon: FileText },
   { id: 'pinned', label: 'Pinned',    icon: Pin },
@@ -32,6 +36,7 @@ const SORTS = [
   { id: 'title',   label: 'Title (A–Z)' },
 ]
 const SORT_KEY = 'tracku_notes_sort'
+// Sort prefs from localStorage, with defaults for missing keys or bad JSON.
 function loadSort() {
   try { return { by: 'edited', pinnedTop: true, ...JSON.parse(localStorage.getItem(SORT_KEY) || '{}') } } catch { return { by: 'edited', pinnedTop: true } }
 }
@@ -96,6 +101,7 @@ export default function NotesPage({ session }) {
   // ⌘K "New note" → /notes?new=1
   const creating = useRef(false)
   const newNote = useCallback(async (replace) => {
+    // Guard against double-creating when the effect and a click race.
     if (creating.current) return
     creating.current = true
     const id = await noteActions.create(folder ? folder.id : null)
@@ -116,6 +122,7 @@ export default function NotesPage({ session }) {
     notes.filter(x => x.deleted_at && new Date(x.deleted_at).getTime() < cutoff).forEach(x => noteActions.destroy(x))
   }, [f]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Notes for the current view: Trash, Pinned, Recent, a folder (incl. subfolders), or all; then search + sort.
   const visible = useMemo(() => {
     const live = notes.filter(x => !x.deleted_at)
     let out
@@ -138,6 +145,7 @@ export default function NotesPage({ session }) {
     return out
   }, [notes, folders, folder, f, query, now, sort])
 
+  // Sidebar counts. byFolder counts direct notes only (not subfolders).
   const counts = useMemo(() => {
     const c = { all: 0, pinned: 0, recent: 0, trash: 0 }, byFolder = {}
     const cut = now - RECENT_DAYS * 864e5
@@ -153,6 +161,7 @@ export default function NotesPage({ session }) {
 
   const openNote = notes.find(x => x.id === n)
   const listTitle = folder ? folder.name : SMART.find(s => s.id === f)?.label || 'Notes'
+  // Friendly banner when the notes migration hasn't been run on this database.
   const missingTables = (folderErr || listErr) && /relation|does not exist|schema cache/i.test((folderErr || listErr).message || '')
 
   const foldersPane = (
@@ -175,6 +184,7 @@ export default function NotesPage({ session }) {
       title={listTitle} folder={folder} notes={visible} loading={isLoading} trash={f === 'trash'}
       selected={n} folders={folders} actions={noteActions} query={query} setQuery={setQuery}
       canCreate={f !== 'trash'} onNew={() => newNote()}
+      // Desktop: swapping notes replaces history so Back doesn't walk through every note clicked.
       onOpen={id => (isDesktop && n ? setParams(new URLSearchParams({ f, n: id }), { replace: true, state: location.state }) : go({ f, n: id }))}
       onBack={null}
       grouped={sort.by === 'edited' && f !== 'trash'}
@@ -249,11 +259,13 @@ function PushStack({ depth, screens }) {
   )
 }
 
+// Smart views + folder tree. Used inside the list's title switcher (compact) and as a full phone screen (large).
 function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, onDelete, large, pinned = [], onOpenNote, onSearch, onNewNote, compact }) {
   const [q, setQ] = useState('')
   const [collapsed, setCollapsed] = useState(() => new Set())
   const tree = flatten(folders)
   const hidden = new Set()
+  // flatten() returns parents before children, so one pass hides every descendant of a collapsed folder.
   tree.forEach(fo => { if (collapsed.has(fo.parent_id) || hidden.has(fo.parent_id)) hidden.add(fo.id) })
   const hasKids = new Set(folders.map(fo => fo.parent_id).filter(Boolean))
   const row = large ? 'h-12 text-[16px] !rounded-none !px-4' : 'h-8 text-body'
@@ -323,6 +335,7 @@ function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, on
   )
 }
 
+// Clickable row used for smart views and folders.
 function PaneRow({ active, onClick, icon, label, count, chevron, className, style, children }) {
   return (
     <div
@@ -341,6 +354,7 @@ function PaneRow({ active, onClick, icon, label, count, chevron, className, styl
   )
 }
 
+// One folder in the tree: indent by depth, expand/collapse arrow, and an actions menu (… or long-press/right-click).
 function FolderRow({ folder, active, row, large, count, expandable, open, onToggle, onPick, onNewSub, onEdit, onDelete }) {
   const [menuAt, setMenuAt] = useState(null)
   const menu = close => (
@@ -376,6 +390,7 @@ function FolderRow({ folder, active, row, large, count, expandable, open, onTogg
   )
 }
 
+// Item for SwipeCard / ContextMenu menus.
 function MenuItem({ onClick, danger, children }) {
   return (
     <button type="button" role="menuitem" onClick={onClick}
@@ -385,6 +400,7 @@ function MenuItem({ onClick, danger, children }) {
   )
 }
 
+// Floating "new note" button on phones, placed above the tab bar.
 function NewNoteFab({ onClick }) {
   return (
     <Pressable onClick={onClick} aria-label="New note"
@@ -406,6 +422,7 @@ function groupNotes(notes, pinnedTop) {
   return out
 }
 
+// Note list: title / folder switcher, sort menu, search, folder chips and grouped rows.
 function ListPane({ sort, setSort, title, folder, notes, loading, trash, selected, folders, actions, query, setQuery, canCreate, onNew, onOpen, onBack, grouped, switcher, chips, current, onPick }) {
   const [switchOpen, setSwitchOpen] = useState(false)
   const groups = grouped ? groupNotes(notes, sort.pinnedTop) : [{ label: null, items: notes }]
@@ -488,6 +505,7 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
   )
 }
 
+// One note in the list. Swipe right pins (or restores in Trash), swipe left trashes; menu has Move to folder.
 function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpen }) {
   const dialog = useDialog()
   // Show which folder a note lives in, except inside that same folder.
@@ -542,6 +560,7 @@ function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpe
   )
 }
 
+// Sort popover: sort key + "Pinned on top". Saved to localStorage by setSort.
 function SortMenu({ sort, setSort }) {
   const [open, setOpen] = useState(false)
   return (

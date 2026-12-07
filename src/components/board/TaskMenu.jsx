@@ -1,3 +1,5 @@
+// Hold / right-click menu body for a Board card (rendered inside SwipeCard).
+// Actions come from useTaskActions, which does the optimistic DB writes.
 import clsx from 'clsx'
 import { STATUS_OPTIONS, PRIORITY_OPTIONS } from '../../hooks/useTaskActions'
 
@@ -10,6 +12,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1)
 
 // Long-press / right-click menu for a task card: Open, Move to, Priority, Delete.
 export default function TaskMenu({ task, actions, close }) {
+  // Uses the legacy fixed status list; On hold highlights as In progress.
   const status = task.status === 'on_hold' ? 'in_progress' : task.status
   const run = fn => () => { close(); fn() }
   return (

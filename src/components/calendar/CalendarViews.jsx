@@ -1,3 +1,6 @@
+// Calendar building blocks used only by pages/CalendarPage.jsx: week columns, month grid, day list,
+// phone stacked week, task row and quick add. Which tasks land on which day is decided by getDayData
+// in hooks/useCalendarData (keep in step with the iOS calendar).
 import { useRef, useState } from 'react'
 import { format, isSameDay, startOfDay, startOfWeek, startOfMonth, addDays } from 'date-fns'
 import clsx from 'clsx'
@@ -11,6 +14,7 @@ import Expand from '../ui/Expand'
 // Calendar (Ledger). Desktop: week columns or month grid + a day list. Phone: the
 // stacked week (one band per day) or a month grid above the chosen day's list.
 
+// All entries for one day, in display order: overdue, due, routine occurrences, completed.
 function dayEntries(day, tasks) {
   const { completed, deadlines, overdue, recurring } = getDayData(day, tasks)
   return [
@@ -23,11 +27,13 @@ function dayEntries(day, tasks) {
 
 // Routines (recurring) fold into one line per day so they don't drown one-off tasks.
 const isRoutine = e => e.type === 'recurring' || (e.type === 'completed' && (e.task._isHistory || e.task.is_recurring))
+// When `fold` is on, separate routine entries so they can be shown as one RoutineLine.
 function split(list, fold) {
   if (!fold) return { tasks: list, routines: [] }
   return { tasks: list.filter(e => !isRoutine(e)), routines: list.filter(isRoutine) }
 }
 
+// Collapsed "N routines · done/total" bar that expands to the individual rows.
 function RoutineLine({ routines, statuses, onOpen, compact }) {
   const [open, setOpen] = useState(false)
   if (!routines.length) return null
@@ -48,6 +54,7 @@ function RoutineLine({ routines, statuses, onOpen, compact }) {
   )
 }
 
+// The 7 days of the week containing `date`, honouring the user's week-start setting.
 const weekDays = date => { const s = startOfWeek(date, weekOpts()); return Array.from({ length: 7 }, (_, i) => addDays(s, i)) }
 
 // Status shown for an entry: completed/history → done, else the task's own status.
@@ -56,6 +63,7 @@ function statusFor(task, type, statuses) {
   return statuses.find(s => s.id === statusIdOf(task, statuses))
 }
 
+// Display time: routine time (HH:MM) or deadline time; end-of-day (23:59) deadlines show no time.
 function timeOf(task) {
   if (task.recurrence_time) return task.recurrence_time.slice(0, 5)
   if (!task.deadline) return null
@@ -71,6 +79,7 @@ export function CalRow({ entry, statuses, onOpen, compact }) {
   const tag = task.tags?.[0]
   const time = timeOf(task)
   const done = type === 'completed'
+  // History rows are past routine completions, not real tasks, so they can't be opened.
   const clickable = !task._isHistory
   return (
     <button type="button" disabled={!clickable} onClick={() => clickable && onOpen(task)}
@@ -93,6 +102,7 @@ export function CalRow({ entry, statuses, onOpen, compact }) {
 }
 
 // Inline quick add: "Add a task for …".
+// Props: day (Date), onAdd(day, title) → resolves false on failure so the text is put back.
 export function QuickAdd({ day, onAdd, className }) {
   const [title, setTitle] = useState('')
   const busy = useRef(false)
@@ -118,6 +128,7 @@ export function QuickAdd({ day, onAdd, className }) {
 }
 
 // ── Desktop ──────────────────────────────────────────────────────────────────
+// Desktop week: 7 columns. Click a column to select the day; click a row to open the task.
 export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen, fold = true }) {
   const today = startOfDay(new Date())
   return (
@@ -132,6 +143,7 @@ export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen, fo
               {format(day, 'EEE')}
               <b className={clsx('w-[26px] h-[26px] inline-grid place-items-center rounded-full text-[15px] font-semibold', isT ? 'bg-accent-600 text-white' : 'text-gray-900 dark:text-white')}>{format(day, 'd')}</b>
             </div>
+            {/* Clicks on a task button should not also select the day. */}
             <div className="flex-1 overflow-y-auto px-1.5 pb-2 space-y-0.5" onClick={e => e.target.closest('button') && e.stopPropagation()}>
               {(() => { const g = split(list, fold); return <>
                 <RoutineLine routines={g.routines} statuses={statuses} onOpen={onOpen} compact />
@@ -145,14 +157,17 @@ export function DeskWeek({ date, tasks, statuses, selected, onSelect, onOpen, fo
   )
 }
 
+// Month grid. Desktop shows up to 3 titles per day; `phone` shows just day numbers with dots.
 export function MonthGrid({ date, tasks, selected, onSelect, phone, fold = true }) {
   const today = startOfDay(new Date())
   const ws = weekOpts().weekStartsOn
   const start = startOfWeek(startOfMonth(date), { weekStartsOn: ws })
+  // Rows needed: leading blank days before the 1st (by week start) + days in the month, in weeks.
   const weeks = Math.ceil(((startOfMonth(date).getDay() - ws + 7) % 7 + new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()) / 7)
   const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
   return (
     <div className={clsx('grid grid-cols-[repeat(7,minmax(0,1fr))]', phone ? 'px-2.5 pb-2' : 'flex-1 min-w-0 min-h-0')} style={phone ? undefined : { gridTemplateRows: `28px repeat(${weeks}, minmax(0, 1fr))` }}>
+      {/* Doubled weekday letters so slice(ws, ws + 7) rotates them to the week start. */}
       {['S', 'M', 'T', 'W', 'T', 'F', 'S', 'S', 'M', 'T', 'W', 'T', 'F', 'S'].slice(ws, ws + 7).map((w, i) => (
         <div key={i} className={clsx('text-[11.5px] text-gray-500 dark:text-gray-400', phone ? 'text-center pb-1' : 'px-2.5 py-1.5 border-b border-gray-100 dark:border-white/[0.06]')}>
           {phone ? w : format(addDays(start, i), 'EEE')}
@@ -215,7 +230,7 @@ export function DayList({ day, tasks, statuses, onOpen, onAdd, header = true, fo
 // ── Phone: the stacked week ──────────────────────────────────────────────────
 // One band per day with the big weekday name (kept from the original), now with
 // Ledger rows, an open/overdue summary when folded, and today marked in purple.
-// Today and any day with overdue work start open; past empty days stay quiet.
+// Today (and `openDay`, when opened from Today's week strip) start open; other days start folded.
 export function PhoneWeek({ date, tasks, statuses, onOpen, onAdd, fold = true, openDay }) {
   const today = startOfDay(new Date())
   const days = weekDays(date)

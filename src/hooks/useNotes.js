@@ -1,3 +1,7 @@
+// Notes + folders data layer (React Query). Lists hold light columns only;
+// a note's body loads when opened. Writes are optimistic with rollback, and
+// realtime refetches lists when another device edits. RLS scopes rows per user.
+
 import { useCallback, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase, withSessionRetry } from '../lib/supabase'
@@ -8,6 +12,7 @@ import { useToast } from '../components/ui/toastContext'
 // only when it's opened.
 
 const LIST_COLS = 'id, folder_id, kind, title, plain_text, pinned, deleted_at, created_at, updated_at'
+// React Query cache keys. Use these everywhere so invalidation hits.
 export const keys = {
   folders: uid => ['note_folders', uid],
   list: uid => ['notes', uid],
@@ -20,6 +25,7 @@ async function must(run) {
   return data
 }
 
+// All folders for the user.
 export function useFolders(uid) {
   return useQuery({
     queryKey: keys.folders(uid),
@@ -27,6 +33,7 @@ export function useFolders(uid) {
   })
 }
 
+// All notes (list columns only, no body).
 export function useNoteList(uid) {
   return useQuery({
     queryKey: keys.list(uid),
@@ -34,6 +41,7 @@ export function useNoteList(uid) {
   })
 }
 
+// One note with its full body. Disabled when id is empty.
 export function useNote(id) {
   return useQuery({
     queryKey: keys.note(id),
@@ -69,6 +77,7 @@ function patchList(qc, uid, fn) {
   return () => qc.setQueryData(key, prev)
 }
 
+// Create / update / trash / restore notes. Optimistic, toast on failure.
 export function useNoteActions(uid) {
   const qc = useQueryClient()
   const toast = useToast()
@@ -123,6 +132,7 @@ export function useNoteActions(uid) {
   return { update, create, setPinned, trash, restore, destroy, discardIfEmpty }
 }
 
+// Create / rename / move / delete folders.
 export function useFolderActions(uid) {
   const qc = useQueryClient()
   const toast = useToast()

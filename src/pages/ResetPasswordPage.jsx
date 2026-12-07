@@ -1,6 +1,8 @@
+// Full-screen "set a new password" page, rendered by App.jsx for the ?reset=1 email link.
 import PasswordForm from '../components/settings/PasswordForm'
 
 // Shown after opening a "reset password" email link (you're signed in by the link).
+// Props: onDone() leaves this screen and shows the normal app.
 export default function ResetPasswordPage({ onDone }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 px-4">

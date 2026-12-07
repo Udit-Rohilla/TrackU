@@ -1,3 +1,5 @@
+// Button-like element with a spring press-scale, used for tappable cards and buttons.
+
 import { forwardRef } from 'react'
 import * as m from 'motion/react-m'
 import { spring, PRESS_SCALE } from '../../lib/motion'

@@ -1,3 +1,7 @@
+// Calendar page data: every task plus recurring_history, kept live via realtime.
+// getDayData() buckets tasks per day (done / history / due) with a per-array cache.
+// Recurring days come from lib/recurrence.js (mirrors iOS Recurrence.swift).
+
 import { useState, useEffect, useRef } from 'react'
 import { useToday } from './useToday'
 import { useOnResume } from './useOnResume'
@@ -7,6 +11,7 @@ import { computeTimeLogged, doneAt } from '../lib/time'
 import { isRecurringOnDate, isCoveredAhead } from '../lib/recurrence'
 import { subscribeTasks, isNewer } from '../lib/realtimeBatch'
 
+// Flatten the joined Supabase row (tags, subtask counts, timer) for the UI.
 function normalizeTasks(data = []) {
   return data.map(task => ({
     ...task,
@@ -56,6 +61,8 @@ function buildIndex(tasks, todayKey) {
 
 const EMPTY = { done: [], history: [], due: [] }
 
+// What to show on one calendar day: { completed, due, ... } for `date`.
+// Index is cached per tasks array, so call it freely while rendering.
 export function getDayData(date, tasks) {
   const today   = startOfDay(new Date())
   const todayKey = dayKey(today)
@@ -92,6 +99,8 @@ export function getDayData(date, tasks) {
   return result
 }
 
+// Loads tasks + history for the signed-in user and keeps them in sync
+// (realtime batches, midnight rollover, app resume). session = Supabase session.
 export function useCalendarData(session) {
   const [tasks, setTasks]     = useState([])
   const [allTags, setAllTags] = useState([])

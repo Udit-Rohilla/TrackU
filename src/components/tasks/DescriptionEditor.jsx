@@ -10,6 +10,8 @@ import Placeholder from '@tiptap/extension-placeholder'
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const toHtml = v => !v ? '' : /^\s*</.test(v) ? v : v.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')
 
+// Tiptap editor for a task description. Props: value (HTML or old plain text),
+// onSave(html | null), called on blur and on unmount only when the text changed.
 export default function DescriptionEditor({ value, onSave }) {
   const [initial] = useState(() => toHtml(value))
   const last = useRef(initial)

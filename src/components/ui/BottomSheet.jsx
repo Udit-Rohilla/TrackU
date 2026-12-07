@@ -1,3 +1,5 @@
+// Generic phone bottom sheet built on hooks/useSheet (drag to dismiss).
+
 import { useRef } from 'react'
 import clsx from 'clsx'
 import { useSheet } from '../../hooks/useSheet'

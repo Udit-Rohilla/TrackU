@@ -12,6 +12,8 @@ import { buildLog, fetchHistory, setRun, completeToday, rate } from '../../lib/r
 const WEEKS = 12
 const label = d => isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : format(d, 'EEE, MMM d')
 
+// Routine history panel. Props: task (a recurring task). Data and rules come
+// from lib/routineLog (buildLog, setRun, completeToday).
 export default function RoutineHistory({ task }) {
   const toast = useToast()
   const [rows, setRows] = useState(null)
@@ -41,6 +43,7 @@ export default function RoutineHistory({ task }) {
   const cells = []
   for (let d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) cells.push(new Date(d))
 
+  // Mark an occurrence done/missed or edit its comment. patch: { done?, note? }.
   async function change(entry, patch) {
     const before = rows
     // Today's "done" goes through the normal completion (streak, reminders).

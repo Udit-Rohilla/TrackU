@@ -1,3 +1,6 @@
+// Settings page (/settings): theme, board default, week start, motion, tags, statuses, ntfy push, password, sign-out.
+// Synced prefs (theme, ntfy_topic) live in user_settings; device-only prefs live in localStorage ('tracku_*').
+// Tags and statuses are shared tables, so changes here also show in the iOS app.
 import { useState, useEffect, useRef } from 'react'
 import clsx from 'clsx'
 import { X, Plus } from 'lucide-react'
@@ -16,6 +19,7 @@ import Segmented from '../components/ui/Segmented'
 // up as you scroll (the last one also when you reach the bottom). Account and the
 // Danger zone share one chip; Danger is its own red block at the end.
 
+// Tag colour cycle: new tags take the next colour; clicking a swatch steps through these.
 const COLORS = ['#7C3AED', '#2563EB', '#0891B2', '#059669', '#D97706', '#DC2626', '#DB2777', '#9CA3AF']
 const SECTIONS = [['general', 'General'], ['tags', 'Tags'], ['statuses', 'Statuses'], ['notifications', 'Notifications'], ['account', 'Account']]
 
@@ -24,7 +28,9 @@ function clearAppStorage() {
   try { Object.keys(localStorage).filter(k => k.startsWith('tracku_')).forEach(k => localStorage.removeItem(k)) } catch { /* private mode */ }
 }
 
+// Rounded card that holds a group of settings rows.
 const Group = ({ children, className }) => <div className={clsx('rounded-2xl border border-gray-200 dark:border-white/10 overflow-hidden bg-white dark:bg-gray-950', className)}>{children}</div>
+// One settings row: title + optional description on the left, control (children) on the right.
 function Row({ title, desc, children, className }) {
   return (
     <div className={clsx('flex items-center gap-3.5 px-4 py-3 min-h-[52px] border-b last:border-b-0 border-gray-100 dark:border-white/[0.06]', className)}>
@@ -39,6 +45,7 @@ function Row({ title, desc, children, className }) {
 const Seg = props => <Segmented {...props} />
 const btn = 'h-8 px-3 rounded-lg border border-gray-200 dark:border-white/10 text-meta font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 whitespace-nowrap shrink-0 disabled:opacity-50'
 
+// Settings route. Props: session.
 export default function SettingsPage({ session }) {
   const uid = session.user.id
   const dialog = useDialog()
@@ -80,15 +87,18 @@ export default function SettingsPage({ session }) {
   useEffect(() => {
     Promise.all([
       supabase.from('user_settings').select('ntfy_topic, theme').eq('user_id', uid).maybeSingle(),
+      // No user filter: RLS returns only this user's tags.
       supabase.from('tags').select('*').order('position', { ascending: true, nullsFirst: false }).order('name'),
       supabase.from('tasks').select('status_id, status, task_tags(tag_id)').eq('user_id', uid).neq('archived', true),
     ]).then(([{ data: settings }, { data: tagData }, { data: taskData }]) => {
       if (settings?.ntfy_topic) setNtfyTopic(settings.ntfy_topic)
+      // The server theme only wins when this device has no local choice yet.
       if (settings?.theme && !localStorage.getItem('theme')) { setThemeState(settings.theme); applyTheme(settings.theme) }
       setTags(tagData || [])
       const sc = {}, tc = {}
       ;(taskData || []).forEach(t => {
         sc[t.status_id] = (sc[t.status_id] || 0) + 1
+        // Tag counts are open tasks only; status counts include every non-archived task.
         if (t.status !== 'done') (t.task_tags || []).forEach(x => { tc[x.tag_id] = (tc[x.tag_id] || 0) + 1 })
       })
       setStatusCounts(sc); setTagCounts(tc)
@@ -119,6 +129,7 @@ export default function SettingsPage({ session }) {
   function changeReduce(v) { setReduce(v === 'on'); setReduced(v === 'on') }
   function changeWeekStart(v) { setWeekStart(v); localStorage.setItem('tracku_week_start', v); window.dispatchEvent(new Event('tracku:weekstart')) }
 
+  // Optimistic update; rolls back and toasts if the write fails.
   async function updateTag(tag, patch) {
     const before = tag
     setTags(prev => prev.map(t => t.id === tag.id ? { ...t, ...patch } : t))
@@ -130,6 +141,7 @@ export default function SettingsPage({ session }) {
     setNames(n => { const x = { ...n }; delete x[tag.id]; return x })
     if (v && v !== tag.name) updateTag(tag, { name: v })
   }
+  // task_tags rows go with the tag (ON DELETE CASCADE); the tasks themselves stay.
   async function deleteTag(tag) {
     const n = tagCounts[tag.id] || 0
     if (!await dialog.confirm({ title: `Delete “${tag.name}”?`, message: n ? `It's on ${n} open ${n === 1 ? 'task' : 'tasks'}. The tasks stay; only the tag is removed.` : 'The tag is removed from every task.', confirmLabel: 'Delete tag', danger: true })) return
@@ -161,6 +173,7 @@ export default function SettingsPage({ session }) {
     setTesting(false)
     if (ok) { setNtfyState('ok'); toast('Test notification sent') } else toast('Test failed — check the topic name and try again', { tone: 'error' })
   }
+  // Clear tracku_* localStorage first so the next user on this browser starts clean.
   async function signOut() {
     if (!await dialog.confirm({ title: 'Sign out?', message: 'You’ll be signed out on this device. Your tasks stay safe.', confirmLabel: 'Sign out', danger: true })) return
     setSigningOut(true); clearAppStorage()

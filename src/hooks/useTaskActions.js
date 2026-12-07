@@ -10,6 +10,7 @@ import { legacyOf, statusPatch } from '../lib/statuses'
 // leaving it stops the timer and logs the session. `completed_at` is set by a
 // DB trigger — mirrored locally so Done cards stay in their 7-day window.
 
+// Built-in statuses / priorities for quick menus (custom statuses: useStatuses).
 export const STATUS_OPTIONS = [
   { id: 'not_started', label: 'Not Started' },
   { id: 'in_progress', label: 'In Progress' },
@@ -18,15 +19,19 @@ export const STATUS_OPTIONS = [
 export const PRIORITY_OPTIONS = ['urgent', 'high', 'medium', 'low', 'none']
 
 const TaskActionsContext = createContext(null)
+// Pages provide their actions so deep cards can call them without prop drilling.
 export const TaskActionsProvider = TaskActionsContext.Provider
 export const useTaskActionsContext = () => useContext(TaskActionsContext)
 
+// Patch that stops a running timer and adds the elapsed seconds to time_spent.
 function stopTimer(task, now) {
   if (!task.timer_started_at) return null
   const secs = Math.max(0, Math.floor((now - new Date(task.timer_started_at)) / 1000))
   return { secs, total: (task.time_spent_seconds || 0) + secs }
 }
 
+// setTasks: the page's task list setter (optimistic edits); onOpen: open a task;
+// onRemoved: called after a delete. Returns { setStatus, setPriority, remove, ... }.
 export function useTaskActions({ setTasks, onOpen, onRemoved }) {
   const toast = useToast()
   const live = useRef({})

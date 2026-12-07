@@ -1,3 +1,7 @@
+// The user's custom task statuses (React Query) and their edit actions.
+// See lib/statuses.js for types; a DB trigger keeps tasks.status_id and the
+// legacy tasks.status text in sync, so only write status_id via statusPatch().
+
 import { useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase, withSessionRetry } from '../lib/supabase'
@@ -28,6 +32,7 @@ export function useStatuses(uid) {
   return { statuses: q.data?.list || FALLBACK_STATUSES, fallback: q.data?.fallback ?? true, loading: q.isLoading }
 }
 
+// Add / rename / reorder / delete statuses. Reorder writes every row's position.
 export function useStatusActions(uid) {
   const qc = useQueryClient()
   const toast = useToast()

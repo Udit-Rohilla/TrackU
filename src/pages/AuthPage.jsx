@@ -1,3 +1,5 @@
+// Sign-in / sign-up screen, shown by App.jsx when there is no Supabase session.
+// Auth is handled entirely by Supabase Auth (Google OAuth or email + password).
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -19,6 +21,7 @@ function friendly(msg = '', signUp) {
   return msg || (signUp ? "Couldn't create the account." : "Couldn't sign in.")
 }
 
+// Login form. Successful sign-in triggers Supabase's auth listener in App.jsx, which swaps to AppShell.
 export default function AuthPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -28,6 +31,7 @@ export default function AuthPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  // Sends a reset email; the link lands on /?reset=1, which App.jsx routes to ResetPasswordPage.
   async function handleForgot() {
     setError(''); setNotice('')
     if (!email.trim()) { setError('Enter your email first, then tap Forgot? again.'); return }
@@ -48,9 +52,11 @@ export default function AuthPage() {
       : await supabase.auth.signInWithPassword({ email: email.trim(), password })
     setLoading(false)
     if (error) { setError(friendly(error.message, isSignUp)); return }
+    // No session after sign-up means email confirmation is switched on in Supabase.
     if (isSignUp && !data?.session) setNotice(`Check ${email.trim()} for a link to confirm your account.`)
   }
 
+  // Redirects away to Google; we come back to the site root with a session.
   async function handleGoogle() {
     setError('')
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })

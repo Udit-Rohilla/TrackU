@@ -1,3 +1,7 @@
+// Task card gestures: swipe right to complete/act, swipe left to reveal Delete,
+// long-press (touch) or right-click opens a ContextMenu. Used by task lists on
+// Board, Today and Recurring. Thresholds are the constants below.
+
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, useMotionValue } from 'motion/react'
@@ -17,7 +21,9 @@ import { isReduced } from '../../lib/reduceMotion'
 //    that starts at once beats dnd-kit's press-and-hold delay.
 //  • Reduce Motion: no rubber-band springs, quick snaps.
 
+// px of movement before we decide the gesture is a horizontal swipe or a scroll.
 const LOCK = 8
+// Long-press time before the context menu opens.
 const HOLD_MS = 450
 const COMMIT_R = 96      // swipe-right commit distance
 const REVEAL = 84        // width of the Delete button

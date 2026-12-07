@@ -1,3 +1,5 @@
+// Shared status/priority icons and the keyboard-friendly picker menu.
+// Used by Board cards, TaskModal and other task lists.
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Check } from 'lucide-react'
@@ -49,6 +51,8 @@ export function PickerMenu({ at, onClose, ...rest }) {
   )
 }
 
+// Picker contents. Re-keyed on each open so the search box and highlight reset.
+// Number keys pick by item.n only while the search box is empty.
 function PickerBody({ onClose, items, value, placeholder, onPick }) {
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)

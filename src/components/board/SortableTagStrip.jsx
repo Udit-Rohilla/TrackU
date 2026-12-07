@@ -1,3 +1,5 @@
+// Board tag filter chips that can be dragged to reorder, plus the "new tag" input.
+// Used by pages/BoardPage.jsx, which saves the order to tags.position.
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
   useSensor, useSensors,
@@ -9,6 +11,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import clsx from 'clsx'
 
+// One tag chip: click filters, drag reorders. count = open tasks with this tag.
 function SortableTagButton({ tag, isActive, onClick, count }) {
   const {
     attributes, listeners, setNodeRef,
@@ -40,6 +43,9 @@ function SortableTagButton({ tag, isActive, onClick, count }) {
   )
 }
 
+// Tag strip. onTagsReorder(newTags) gets the full reordered list; newTag /
+// setNewTag / onCreateTag drive the inline create box (state lives in BoardPage).
+// Touch needs a 200ms hold before dragging so a swipe still scrolls the strip.
 export default function SortableTagStrip({
   tags, activeFilter, onFilterChange, onTagsReorder, counts = {},
   newTag, setNewTag, onCreateTag, newTagInputRef,

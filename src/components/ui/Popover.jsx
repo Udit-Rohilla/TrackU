@@ -1,3 +1,5 @@
+// Small animated dropdown panel (menus, pickers).
+
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { popover } from '../../lib/motion'
