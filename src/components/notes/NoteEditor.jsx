@@ -11,12 +11,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import {
   Heading1, Heading2, Bold, Italic, ListChecks, List, Code2, Link2, Pin, Trash2, ChevronLeft, ChevronRight, RotateCcw, PanelLeftClose, PanelLeftOpen,
+  Undo2, Redo2, Strikethrough, ListOrdered, Quote, Minus, IndentIncrease, IndentDecrease, Copy, Share,
 } from 'lucide-react'
 import Pressable from '../ui/Pressable'
 import { useNote, keys } from '../../hooks/useNotes'
 import LinkBubble from './LinkBubble'
 import { linkPasteHandler, insertShortLink } from '../../lib/linkPaste'
 import { useDialog } from '../ui/dialogContext'
+import { useToast } from '../ui/toastContext'
+import { copyNote, noteToText, textToNodes, splitTitlePaste } from '../../lib/noteText'
 
 // Autosave debounce after the last keystroke.
 const SAVE_MS = 700
@@ -41,6 +44,7 @@ function Empty({ text }) {
 function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, onToggleList }) {
   const qc = useQueryClient()
   const dialog = useDialog()
+  const toast = useToast()
   const [title, setTitle] = useState(note.title || '')
   const [status, setStatus] = useState('saved')     // saved | dirty | saving | error
   const pending = useRef({})
@@ -130,16 +134,51 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     else editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run()
   }
 
+  // Lists indent/outdent the item type the cursor is in (checklist items vs list items).
+  const itemType = () => (editor.isActive('taskList') ? 'taskItem' : 'listItem')
   const tools = editor ? [
+    { icon: Undo2, label: 'Undo', on: false, disabled: !editor.can().undo(), run: () => editor.chain().focus().undo().run() },
+    { icon: Redo2, label: 'Redo', on: false, disabled: !editor.can().redo(), run: () => editor.chain().focus().redo().run(), divider: true },
     { icon: Heading1, label: 'Heading', on: editor.isActive('heading', { level: 1 }), run: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
     { icon: Heading2, label: 'Subheading', on: editor.isActive('heading', { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
     { icon: Bold, label: 'Bold', on: editor.isActive('bold'), run: () => editor.chain().focus().toggleBold().run() },
     { icon: Italic, label: 'Italic', on: editor.isActive('italic'), run: () => editor.chain().focus().toggleItalic().run() },
+    { icon: Strikethrough, label: 'Strikethrough', on: editor.isActive('strike'), run: () => editor.chain().focus().toggleStrike().run(), divider: true },
     { icon: ListChecks, label: 'Checklist', on: editor.isActive('taskList'), run: () => editor.chain().focus().toggleTaskList().run() },
     { icon: List, label: 'Bullets', on: editor.isActive('bulletList'), run: () => editor.chain().focus().toggleBulletList().run() },
+    { icon: ListOrdered, label: 'Numbered list', on: editor.isActive('orderedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
+    { icon: IndentDecrease, label: 'Outdent', on: false, disabled: !editor.can().liftListItem(itemType()), run: () => editor.chain().focus().liftListItem(itemType()).run() },
+    { icon: IndentIncrease, label: 'Indent', on: false, disabled: !editor.can().sinkListItem(itemType()), run: () => editor.chain().focus().sinkListItem(itemType()).run(), divider: true },
+    { icon: Quote, label: 'Quote', on: editor.isActive('blockquote'), run: () => editor.chain().focus().toggleBlockquote().run() },
     { icon: Code2, label: 'Code block', on: editor.isActive('codeBlock'), run: () => editor.chain().focus().toggleCodeBlock().run() },
     { icon: Link2, label: 'Link', on: editor.isActive('link'), run: setLink },
+    { icon: Minus, label: 'Divider line', on: false, run: () => editor.chain().focus().setHorizontalRule().run() },
   ] : []
+
+  // Copy all text: title, blank line, body (same as the iPhone app).
+  async function copyAll() {
+    const ok = await copyNote(title, editor?.getText({ blockSeparator: '\n' }))
+    toast(ok ? 'Note copied' : "Couldn't copy", ok ? undefined : { tone: 'error' })
+  }
+  const canShare = typeof navigator !== 'undefined' && !!navigator.share
+  function shareNote() {
+    navigator.share({ title: title || 'Note', text: noteToText(title, editor?.getText({ blockSeparator: '\n' })) }).catch(() => {})
+  }
+  // Pasting a whole note (title + body, e.g. from Apple Notes) into the title: the first line stays
+  // the title and the rest goes to the top of the body, with lists and checklists kept.
+  function onTitlePaste(e) {
+    const split = splitTitlePaste(e.clipboardData?.getData('text/plain') || '')
+    if (!split || !editor) return
+    e.preventDefault()
+    const input = e.currentTarget
+    const next = (input.value.slice(0, input.selectionStart) + split.title + input.value.slice(input.selectionEnd)).trim()
+    setTitle(next); queue({ title: next })
+    const nodes = textToNodes(split.body)
+    if (!nodes.length) { editor.commands.focus('start'); return }
+    const empty = editor.isEmpty
+    if (empty) editor.chain().setContent({ type: 'doc', content: nodes }, { emitUpdate: true }).focus('start').run()
+    else editor.chain().insertContentAt(0, nodes).focus('start').run()
+  }
 
   const statusText = { saved: 'Saved', dirty: 'Saving…', saving: 'Saving…', error: 'Offline — will retry' }[status]
   useEffect(() => {
@@ -178,6 +217,16 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
           </Pressable>
         ) : (
           <>
+            <Pressable onClick={copyAll} aria-label="Copy all text" title="Copy all text"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/5">
+              <Copy size={16} />
+            </Pressable>
+            {canShare && (
+              <Pressable onClick={shareNote} aria-label="Share" title="Share"
+                className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/5">
+                <Share size={16} />
+              </Pressable>
+            )}
             <Pressable onClick={() => actions.setPinned(listNote || note, !pinned)} aria-label={pinned ? 'Unpin' : 'Pin'} aria-pressed={pinned}
               className={clsx('w-9 h-9 rounded-lg flex items-center justify-center hover:bg-gray-900/5 dark:hover:bg-white/5', pinned ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500')}>
               <Pin size={16} fill={pinned ? 'currentColor' : 'none'} />
@@ -193,12 +242,15 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
       {!trashed && (
         <div className="flex items-center gap-0.5 px-2 md:px-4 py-1 border-b border-gray-900/5 dark:border-white/5 overflow-x-auto shrink-0" role="toolbar" aria-label="Formatting">
           {tools.map(t => (
-            <button key={t.label} type="button" title={t.label} aria-label={t.label} aria-pressed={t.on}
-              onMouseDown={e => e.preventDefault()} onClick={t.run}
-              className={clsx('w-9 h-9 shrink-0 rounded-lg flex items-center justify-center transition-colors',
-                t.on ? 'bg-accent-500/10 text-accent-600 dark:text-accent-400' : 'text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/5')}>
-              <t.icon size={16} />
-            </button>
+            <span key={t.label} className="contents">
+              <button type="button" title={t.label} aria-label={t.label} aria-pressed={t.on} disabled={t.disabled}
+                onMouseDown={e => e.preventDefault()} onClick={t.run}
+                className={clsx('w-9 h-9 shrink-0 rounded-lg flex items-center justify-center transition-colors disabled:opacity-35 disabled:pointer-events-none',
+                  t.on ? 'bg-accent-500/10 text-accent-600 dark:text-accent-400' : 'text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/5')}>
+                <t.icon size={16} />
+              </button>
+              {t.divider && <span className="w-px h-5 mx-1 shrink-0 bg-gray-900/10 dark:bg-white/10" aria-hidden />}
+            </span>
           ))}
         </div>
       )}
@@ -211,6 +263,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
             readOnly={trashed}
             onChange={e => { setTitle(e.target.value); queue({ title: e.target.value }) }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); editor?.commands.focus('start') } }}
+            onPaste={onTitlePaste}
             placeholder="Title"
             className="w-full bg-transparent text-display !text-[26px] md:!text-[28px] text-gray-900 dark:text-white placeholder-gray-300 dark:placeholder-gray-600 outline-none mb-3"
           />

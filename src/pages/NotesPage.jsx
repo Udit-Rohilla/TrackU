@@ -8,7 +8,7 @@ import * as m from 'motion/react-m'
 import clsx from 'clsx'
 import { formatDistanceToNowStrict, isToday, isYesterday, format } from 'date-fns'
 import {
-  FileText, Pin, Clock, Trash2, ChevronRight, ChevronLeft, ChevronDown, Plus, Ellipsis, Search, X, ArrowUpDown, Check, PenSquare,
+  FileText, Pin, Clock, Trash2, ChevronRight, ChevronLeft, ChevronDown, Plus, Ellipsis, Search, X, ArrowUpDown, Check, PenSquare, ArrowUp, ArrowDown,
 } from 'lucide-react'
 import Pressable from '../components/ui/Pressable'
 import Popover from '../components/ui/Popover'
@@ -21,6 +21,11 @@ import {
   useFolders, useNoteList, useNoteActions, useFolderActions, useNotesRealtime, descendantIds, flatten,
 } from '../hooks/useNotes'
 import { spring } from '../lib/motion'
+import { useToast } from '../components/ui/toastContext'
+import { copyNote } from '../lib/noteText'
+import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
+import { SortableContext, horizontalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 
 // Built-in views shown above the user's folders. Their ids share the ?f= param with folder ids.
 const SMART = [
@@ -170,6 +175,7 @@ export default function NotesPage({ session }) {
       onPick={id => go({ f: id })}
       onNewFolder={parent => setDialog({ parent })}
       onEdit={fo => setDialog({ folder: fo })}
+      onMove={(fo, dir) => moveFolder(folders, fo, dir, folderActions.update)}
       onDelete={async fo => { if (await ask.confirm({ title: `Delete “${fo.name}”?`, message: 'Its subfolders are deleted too. Their notes move to Trash, where you can restore them for 30 days.', confirmLabel: 'Delete folder', danger: true })) { folderActions.remove(fo.id); if (f && descendantIds(folders, fo.id).includes(f)) go({ f: 'all' }) } }}
       compact
       pinned={notes.filter(x => x.pinned && !x.deleted_at).slice(0, 8)}
@@ -260,7 +266,7 @@ function PushStack({ depth, screens }) {
 }
 
 // Smart views + folder tree. Used inside the list's title switcher (compact) and as a full phone screen (large).
-function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, onDelete, large, pinned = [], onOpenNote, onSearch, onNewNote, compact }) {
+function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, onDelete, onMove, large, pinned = [], onOpenNote, onSearch, onNewNote, compact }) {
   const [q, setQ] = useState('')
   const [collapsed, setCollapsed] = useState(() => new Set())
   const tree = flatten(folders)
@@ -322,7 +328,8 @@ function FoldersPane({ folders, counts, current, onPick, onNewFolder, onEdit, on
             <FolderRow key={fo.id} folder={fo} active={current === fo.id} row={row} large={large}
               count={counts.byFolder[fo.id]} expandable={hasKids.has(fo.id)} open={!collapsed.has(fo.id)}
               onToggle={() => setCollapsed(s => { const x = new Set(s); x.has(fo.id) ? x.delete(fo.id) : x.add(fo.id); return x })}
-              onPick={() => onPick(fo.id)} onNewSub={() => onNewFolder(fo.id)} onEdit={() => onEdit(fo)} onDelete={() => onDelete(fo)} />
+              onPick={() => onPick(fo.id)} onNewSub={() => onNewFolder(fo.id)} onEdit={() => onEdit(fo)} onDelete={() => onDelete(fo)}
+              siblings={tree.filter(x => x.parent_id === fo.parent_id)} onMove={onMove ? dir => onMove(fo, dir) : null} />
           ))}
           </div>
           {tree.length === 0 && (
@@ -355,12 +362,14 @@ function PaneRow({ active, onClick, icon, label, count, chevron, className, styl
 }
 
 // One folder in the tree: indent by depth, expand/collapse arrow, and an actions menu (… or long-press/right-click).
-function FolderRow({ folder, active, row, large, count, expandable, open, onToggle, onPick, onNewSub, onEdit, onDelete }) {
+function FolderRow({ folder, active, row, large, count, expandable, open, onToggle, onPick, onNewSub, onEdit, onDelete, siblings = [], onMove }) {
   const [menuAt, setMenuAt] = useState(null)
   const menu = close => (
     <>
       <MenuItem onClick={() => { close(); onNewSub() }}>New subfolder</MenuItem>
       <MenuItem onClick={() => { close(); onEdit() }}>Edit / move…</MenuItem>
+      {onMove && siblings[0]?.id !== folder.id && <MenuItem onClick={() => { close(); onMove(-1) }}><ArrowUp size={14} className="inline mr-1.5 -mt-0.5" />Move up</MenuItem>}
+      {onMove && siblings[siblings.length - 1]?.id !== folder.id && <MenuItem onClick={() => { close(); onMove(1) }}><ArrowDown size={14} className="inline mr-1.5 -mt-0.5" />Move down</MenuItem>}
       <MenuItem danger onClick={() => { close(); onDelete() }}>Delete folder</MenuItem>
     </>
   )
@@ -424,6 +433,7 @@ function groupNotes(notes, pinnedTop) {
 
 // Note list: title / folder switcher, sort menu, search, folder chips and grouped rows.
 function ListPane({ sort, setSort, title, folder, notes, loading, trash, selected, folders, actions, query, setQuery, canCreate, onNew, onOpen, onBack, grouped, switcher, chips, current, onPick }) {
+  const [chipOrder, setChipOrder] = useChipOrder()
   const [switchOpen, setSwitchOpen] = useState(false)
   const groups = grouped ? groupNotes(notes, sort.pinnedTop) : [{ label: null, items: notes }]
   const row = note => (
@@ -433,7 +443,7 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
     </m.li>
   )
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div className="flex-1 min-h-0 flex flex-col relative">
       <div className={clsx('flex items-center gap-1 px-2 shrink-0 relative', switcher ? 'h-14 border-b border-gray-100 dark:border-white/[0.06] mb-2' : 'h-12')}>
         {onBack && (
           <Pressable onClick={onBack} aria-label="Back" className="flex items-center text-accent-600 dark:text-accent-400 text-body font-medium h-10 pr-1">
@@ -460,7 +470,7 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
         )}
         {!trash && <SortMenu sort={sort} setSort={setSort} />}
         {canCreate && (
-          <Pressable onClick={onNew} aria-label="New note" className="w-9 h-9 rounded-lg flex items-center justify-center text-accent-600 dark:text-accent-400 hover:bg-gray-900/5 dark:hover:bg-white/5">
+          <Pressable onClick={onNew} aria-label="New note" className="hidden md:flex w-9 h-9 rounded-lg items-center justify-center text-accent-600 dark:text-accent-400 hover:bg-gray-900/5 dark:hover:bg-white/5">
             <Plus size={20} />
           </Pressable>
         )}
@@ -473,17 +483,7 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
           {query && <button onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-500"><X size={14} /></button>}
         </div>
       </div>
-      {chips && (
-        <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 shrink-0 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)]">
-          {chips.map(c => (
-            <button key={c.id} type="button" onClick={() => onPick(c.id)} aria-pressed={current === c.id}
-              className={clsx('shrink-0 h-7 px-2.5 rounded-full border text-[12px] font-medium whitespace-nowrap transition-colors',
-                current === c.id ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white' : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 hover:border-gray-300')}>
-              {c.icon && <span className="mr-1">{c.icon}</span>}{c.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {chips && <ChipStrip chips={sortChips(chips, chipOrder)} current={current} onPick={onPick} onReorder={setChipOrder} />}
       {trash && <p className="px-4 pb-2 text-meta text-gray-500">Notes in Trash are deleted after {TRASH_DAYS} days.</p>}
       <div className="flex-1 overflow-y-auto px-2 pb-6">
         {loading ? <p className="px-3 py-6 text-meta text-gray-500">Loading…</p>
@@ -501,6 +501,8 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
           )}
       </div>
 
+      {/* Phone: New note sits bottom-right above the tab bar (the header + is desktop-only). */}
+      {canCreate && <NewNoteFab onClick={onNew} />}
     </div>
   )
 }
@@ -508,10 +510,11 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
 // One note in the list. Swipe right pins (or restores in Trash), swipe left trashes; menu has Move to folder.
 function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpen }) {
   const dialog = useDialog()
+  const toast = useToast()
   // Show which folder a note lives in, except inside that same folder.
   const home = note.folder_id && note.folder_id !== currentFolderId ? folders.find(fo => fo.id === note.folder_id) : null
   const [moving, setMoving] = useState(false)
-  const preview = note.plain_text.replace(/\s+/g, ' ').trim().slice(0, 120)
+  const preview = (note.plain_text || '').replace(/\s+/g, ' ').trim().slice(0, 120)
   const when = new Date(note.updated_at)
   const stamp = isToday(when) ? format(when, 'p') : formatDistanceToNowStrict(when, { addSuffix: true })
   const menu = close => trash ? (
@@ -532,6 +535,7 @@ function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpe
     <>
       <MenuItem onClick={() => { close(); onOpen() }}>Open</MenuItem>
       <MenuItem onClick={() => { close(); actions.setPinned(note, !note.pinned) }}>{note.pinned ? 'Unpin' : 'Pin'}</MenuItem>
+      <MenuItem onClick={() => { close(); copyNote(note.title, note.plain_text).then(ok => toast(ok ? 'Note copied' : "Couldn't copy", ok ? undefined : { tone: 'error' })) }}>Copy all text</MenuItem>
       {folders.length > 0 && <MenuItem onClick={() => setMoving(true)}>Move to folder…</MenuItem>}
       <MenuItem danger onClick={() => { close(); actions.trash(note) }}>Move to Trash</MenuItem>
     </>
@@ -589,5 +593,62 @@ function SortMenu({ sort, setSort }) {
         </button>
       </Popover>
     </div>
+  )
+}
+
+// ── Folder order ──────────────────────────────────────────────
+// Moves a folder one place up (-1) or down (+1) among its siblings, then saves positions
+// (1000, 2000, …) for the siblings whose position changed. The iPhone app reads the same order.
+function moveFolder(folders, folder, dir, update) {
+  const sibs = flatten(folders).filter(f => f.parent_id === folder.parent_id)
+  const i = sibs.findIndex(f => f.id === folder.id), j = i + dir
+  if (i < 0 || j < 0 || j >= sibs.length) return
+  const next = arrayMove(sibs, i, j)
+  next.forEach((f, k) => { const pos = (k + 1) * 1000; if (f.position !== pos) update(f.id, { position: pos }) })
+}
+
+// ── Chip order (All, Pinned, folders) ─────────────────────────
+// Drag a chip to reorder; the order is kept in this browser (like the iPhone app keeps it on the phone).
+const CHIP_KEY = 'tracku_notes_chip_order'
+function useChipOrder() {
+  const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(CHIP_KEY)) || [] } catch { return [] } })
+  const save = ids => { setOrder(ids); try { localStorage.setItem(CHIP_KEY, JSON.stringify(ids)) } catch { /* private mode */ } }
+  return [order, save]
+}
+// Saved order first; chips not in it (new folders) keep their natural place at the end.
+function sortChips(chips, order) {
+  const rank = id => { const i = order.indexOf(id); return i === -1 ? Infinity : i }
+  return chips.map((c, i) => ({ c, i })).sort((a, b) => (rank(a.c.id) - rank(b.c.id)) || (a.i - b.i)).map(x => x.c)
+}
+function ChipStrip({ chips, current, onPick, onReorder }) {
+  // Mouse: drag after 6px. Touch: hold 200ms first, so a swipe still scrolls the strip.
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
+  )
+  const onDragEnd = ({ active, over }) => {
+    if (!over || active.id === over.id) return
+    const ids = chips.map(c => c.id)
+    onReorder(arrayMove(ids, ids.indexOf(active.id), ids.indexOf(over.id)))
+  }
+  return (
+    <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 shrink-0 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)]">
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={chips.map(c => c.id)} strategy={horizontalListSortingStrategy}>
+          {chips.map(c => <SortableChip key={c.id} chip={c} active={current === c.id} onPick={() => onPick(c.id)} />)}
+        </SortableContext>
+      </DndContext>
+    </div>
+  )
+}
+function SortableChip({ chip, active, onPick }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: chip.id })
+  return (
+    <button ref={setNodeRef} type="button" onClick={onPick} aria-pressed={active} {...attributes} {...listeners}
+      style={{ transform: CSS.Transform.toString(transform), transition: transition ?? 'transform 200ms cubic-bezier(0.16,1,0.3,1)', opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 10 : undefined }}
+      className={clsx('shrink-0 h-7 px-2.5 rounded-full border text-[12px] font-medium whitespace-nowrap transition-colors select-none touch-manipulation',
+        active ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white' : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 hover:border-gray-300')}>
+      {chip.icon && <span className="mr-1">{chip.icon}</span>}{chip.label}
+    </button>
   )
 }

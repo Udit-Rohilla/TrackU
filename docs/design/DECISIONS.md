@@ -27,3 +27,5 @@
 
 ## 7 Dec 2026 — Motion v2 (ChatGPT-iOS feel)
 Blur + fade instead of plain fades or slides for pages, menus and backdrops; springs with a small bounce for menus and the tab pill. Cards lose borders for soft fills. Last opened tab is restored on launch. Approved by Udit after the motion-v2 demo.
+
+- 2026-12-08: Notes parity with the iPhone app: fuller toolbar (undo/redo, strike, numbered, indent, quote, divider), Copy all text + Share, smart title paste, chip drag-reorder (localStorage), folder Move up/down, phone New note button bottom-right above the tab bar (header + is desktop-only). Approved by Udit ("add them in the web as well").

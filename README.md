@@ -147,11 +147,14 @@ The website needs a `.env` file (see [Setup](#9-setup-from-scratch)).
   - New subfolder, Edit/move, Delete. Deleting a folder deletes its subfolders, and their notes go to Trash.
 - **Sort:** Last edited, Date created, Title A–Z, with "Pinned on top". Sorting by Last edited groups the list: Pinned · Today · Yesterday · Previous 7 days · Earlier.
 - **Search** by title and text.
+- **Reorder:** drag the chips (All, Pinned, folders) to reorder them (kept in this browser); folder menu → Move up / Move down reorders folders (saved, shared with the iPhone app).
 - **Note menu:** Open, Pin/Unpin, Move to folder, Move to Trash (with Undo).
 - **Trash:** keeps notes **30 days**; Restore or Delete forever. Notes there are read-only.
 - **Editor (Tiptap):**
   - Title field; Enter jumps into the body.
-  - Toolbar: heading, subheading, bold, italic, checklist, bullets, code block, link.
+  - Toolbar: undo/redo, heading, subheading, bold, italic, strikethrough, checklist, bullets, numbered list, outdent/indent, quote, code block, link, divider line.
+  - **Copy all text** (title + body) and **Share** (where the browser supports it) in the top bar; also "Copy all text" in each note's menu.
+  - Paste a whole note into the title: the first line stays the title and the rest goes to the top of the body, with bullets, numbers and checkboxes (☐/☑) as real lists.
   - Markdown shortcuts: `#`, `##`, `-`, `1.`, `[ ]`, ```` ``` ````, `**bold**`.
   - Autosaves as you type, and again when you leave. Only real edits change "Last edited".
   - An empty, untitled note is removed when you leave it.
@@ -163,6 +166,7 @@ The website needs a `.env` file (see [Setup](#9-setup-from-scratch)).
 | | Phone | Desktop |
 |---|---|---|
 | Layout | Pushed screens: list → note, with Back; the title switches folder | Side-by-side panes: list + editor; folder breadcrumb |
+| New note | Round button bottom-right, above the tab bar | + in the list header |
 | Focus mode | — | ⌘\ or the toolbar button hides the list |
 
 **Links:** `/notes?f=<all|pinned|recent|trash|folderId>&n=<noteId>`; `/notes?new=1` creates a note.
