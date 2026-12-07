@@ -23,6 +23,7 @@ import {
 import { spring } from '../lib/motion'
 import { useToast } from '../components/ui/toastContext'
 import { copyNote } from '../lib/noteText'
+import { supabase } from '../lib/supabase'
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -535,7 +536,7 @@ function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpe
     <>
       <MenuItem onClick={() => { close(); onOpen() }}>Open</MenuItem>
       <MenuItem onClick={() => { close(); actions.setPinned(note, !note.pinned) }}>{note.pinned ? 'Unpin' : 'Pin'}</MenuItem>
-      <MenuItem onClick={() => { close(); copyNote(note.title, note.plain_text).then(ok => toast(ok ? 'Note copied' : "Couldn't copy", ok ? undefined : { tone: 'error' })) }}>Copy all text</MenuItem>
+      <MenuItem onClick={() => { close(); copyFullNote(note).then(ok => toast(ok ? 'Note copied' : "Couldn't copy", ok ? undefined : { tone: 'error' })) }}>Copy all text</MenuItem>
       {folders.length > 0 && <MenuItem onClick={() => setMoving(true)}>Move to folder…</MenuItem>}
       <MenuItem danger onClick={() => { close(); actions.trash(note) }}>Move to Trash</MenuItem>
     </>
@@ -651,4 +652,11 @@ function SortableChip({ chip, active, onPick }) {
       {chip.icon && <span className="mr-1">{chip.icon}</span>}{chip.label}
     </button>
   )
+}
+
+// Copy all text from the list: the list only has plain_text, so fetch the note's formatted content
+// first (falls back to plain text if offline).
+async function copyFullNote(note) {
+  const { data } = await supabase.from('notes').select('content').eq('id', note.id).maybeSingle().then(r => r, () => ({ data: null }))
+  return copyNote(note.title, data?.content || null, note.plain_text)
 }

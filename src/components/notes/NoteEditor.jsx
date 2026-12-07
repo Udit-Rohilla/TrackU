@@ -19,7 +19,7 @@ import LinkBubble from './LinkBubble'
 import { linkPasteHandler, insertShortLink } from '../../lib/linkPaste'
 import { useDialog } from '../ui/dialogContext'
 import { useToast } from '../ui/toastContext'
-import { copyNote, noteToText, textToNodes, splitTitlePaste } from '../../lib/noteText'
+import { copyNote, noteToText, textToNodes, splitTitlePaste, splitTitleHtml, plainListPaste } from '../../lib/noteText'
 
 // Autosave debounce after the last keystroke.
 const SAVE_MS = 700
@@ -89,7 +89,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     editable: !trashed,
     immediatelyRender: true,
     shouldRerenderOnTransaction: true,
-    editorProps: { attributes: { class: 'note-prose focus:outline-none min-h-[50vh] pb-24' }, handlePaste: linkPasteHandler },
+    editorProps: { attributes: { class: 'note-prose focus:outline-none min-h-[50vh] pb-24' }, handlePaste: (view, event) => linkPasteHandler(view, event) || plainListPaste(view, event) },
     // Only real edits save (opening a note must not bump its 'last edited' time).
     onUpdate: ({ editor, transaction }) => transaction?.docChanged && queue({ content: editor.getJSON(), plain_text: editor.getText({ blockSeparator: '\n' }).slice(0, 20000) }),
   })
@@ -125,13 +125,17 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
       value: prev, placeholder: 'https://example.com', inputMode: 'url', confirmLabel: prev ? 'Save' : 'Add link',
     })
     if (url === null) return
+    // Only web, mail and phone links (a "javascript:" link would run code when opened).
+    if (url.trim() && /^[a-z][a-z0-9+.-]*:/i.test(url.trim()) && !/^(https?:|mailto:|tel:)/i.test(url.trim())) {
+      toast("That link type isn't allowed", { tone: 'error' }); return
+    }
     // No text selected and not inside a link → insert the URL itself as the link text.
     if (url.trim() && !prev && from === to) {
       insertShortLink(editor, url.trim())
       return
     }
     if (!url.trim()) editor.chain().focus().extendMarkRange('link').unsetLink().run()
-    else editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run()
+    else editor.chain().focus().extendMarkRange('link').setLink({ href: /^[a-z][a-z0-9+.-]*:/i.test(url.trim()) ? url.trim() : 'https://' + url.trim() }).run()
   }
 
   // Lists indent/outdent the item type the cursor is in (checklist items vs list items).
@@ -157,27 +161,29 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
 
   // Copy all text: title, blank line, body (same as the iPhone app).
   async function copyAll() {
-    const ok = await copyNote(title, editor?.getText({ blockSeparator: '\n' }))
+    const ok = await copyNote(title, editor?.getJSON())
     toast(ok ? 'Note copied' : "Couldn't copy", ok ? undefined : { tone: 'error' })
   }
   const canShare = typeof navigator !== 'undefined' && !!navigator.share
   function shareNote() {
-    navigator.share({ title: title || 'Note', text: noteToText(title, editor?.getText({ blockSeparator: '\n' })) }).catch(() => {})
+    navigator.share({ title: title || 'Note', text: noteToText(title, editor?.getJSON()) }).catch(() => {})
   }
   // Pasting a whole note (title + body, e.g. from Apple Notes) into the title: the first line stays
   // the title and the rest goes to the top of the body, with lists and checklists kept.
+  // Formatted copies (HTML) keep their lists and links; plain text is rebuilt into lists by textToNodes.
   function onTitlePaste(e) {
-    const split = splitTitlePaste(e.clipboardData?.getData('text/plain') || '')
-    if (!split || !editor) return
+    if (!editor) return
+    const html = splitTitleHtml(e.clipboardData?.getData('text/html'))
+    const plain = html ? null : splitTitlePaste(e.clipboardData?.getData('text/plain') || '')
+    if (!html && !plain) return
     e.preventDefault()
     const input = e.currentTarget
-    const next = (input.value.slice(0, input.selectionStart) + split.title + input.value.slice(input.selectionEnd)).trim()
+    const next = (input.value.slice(0, input.selectionStart) + (html || plain).title + input.value.slice(input.selectionEnd)).trim()
     setTitle(next); queue({ title: next })
-    const nodes = textToNodes(split.body)
-    if (!nodes.length) { editor.commands.focus('start'); return }
-    const empty = editor.isEmpty
-    if (empty) editor.chain().setContent({ type: 'doc', content: nodes }, { emitUpdate: true }).focus('start').run()
-    else editor.chain().insertContentAt(0, nodes).focus('start').run()
+    const body = html ? html.bodyHtml : textToNodes(plain.body)
+    if (!body || (Array.isArray(body) && !body.length)) { editor.commands.focus('start'); return }
+    if (editor.isEmpty) editor.chain().setContent(Array.isArray(body) ? { type: 'doc', content: body } : body, { emitUpdate: true }).focus('start').run()
+    else editor.chain().insertContentAt(0, body).focus('start').run()
   }
 
   const statusText = { saved: 'Saved', dirty: 'Saving…', saving: 'Saving…', error: 'Offline — will retry' }[status]
