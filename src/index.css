@@ -88,13 +88,13 @@ body {
 @layer components {
   /* The only card style in the app */
   .card {
-    @apply rounded-xl border border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]
-           dark:border-white/10 dark:bg-gray-900;
+    @apply rounded-2xl border border-transparent bg-gray-50
+           dark:bg-white/[0.04];
   }
 
   /* Small uppercase label above values / section headings */
   .eyebrow {
-    @apply font-mono text-label uppercase text-gray-500 dark:text-gray-400;
+    @apply text-label font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400;
   }
 
   /* Panel surface for the sidebar and main area */

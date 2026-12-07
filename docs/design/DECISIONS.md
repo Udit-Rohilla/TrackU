@@ -24,3 +24,6 @@
 ## Rejected
 - B · Paper, C · Signal as directions; the A + deadline-warmth edge hybrid (29 Nov).
 - Strikethrough on done tasks (29 Nov).
+
+## 7 Dec 2026 — Motion v2 (ChatGPT-iOS feel)
+Blur + fade instead of plain fades or slides for pages, menus and backdrops; springs with a small bounce for menus and the tab pill. Cards lose borders for soft fills. Last opened tab is restored on launch. Approved by Udit after the motion-v2 demo.

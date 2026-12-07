@@ -39,7 +39,7 @@ function DialogView({ req, finish }) {
 
   return (
     <div className="fixed inset-0 z-[120] flex items-end md:items-center justify-center">
-      <m.div className="absolute inset-0 bg-black/25 dark:bg-black/50" {...backdrop} onClick={cancel} />
+      <m.div className="absolute inset-0 bg-black/20 dark:bg-black/50 backdrop-blur-[6px]" {...backdrop} onClick={cancel} />
       <m.form
         role="alertdialog" aria-modal="true" aria-label={req.title}
         onSubmit={e => { e.preventDefault(); ok() }}

@@ -48,9 +48,9 @@ export const TaskCardDisplay = memo(function TaskCardDisplay({ task, isDragging,
     <div
       className={clsx(
         // Base
-        'group rounded-lg px-3 py-2.5 select-none bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-white/[0.07]',
+        'group rounded-2xl px-3.5 py-3 select-none bg-gray-50 dark:bg-white/[0.04] border border-transparent',
         'transition-[border-color,background-color,opacity] duration-150',
-        !isOverlay && !isDragging && 'hover:border-gray-300 dark:hover:border-white/15',
+        !isOverlay && !isDragging && 'hover:bg-gray-100 dark:hover:bg-white/[0.07]',
         // States
         isDone && '[&_.task-title]:text-gray-500 dark:[&_.task-title]:text-gray-400',
         completing && 'bg-accent-50/60 dark:bg-accent-500/10',
@@ -99,7 +99,7 @@ export const TaskCardDisplay = memo(function TaskCardDisplay({ task, isDragging,
             <PriorityIcon priority={task.priority} />
           </button>
           {tags.slice(0, 3).map(tag => (
-            <span key={tag.id} className="inline-flex items-center gap-1.5 h-6 px-1.5 rounded-md border border-gray-200 dark:border-white/10 text-xs text-gray-600 dark:text-gray-300">
+            <span key={tag.id} className="inline-flex items-center gap-1.5 h-6 px-1.5 rounded-md bg-gray-900/[0.05] dark:bg-white/[0.06] text-xs text-gray-600 dark:text-gray-300">
               <span className="w-2 h-2 rounded-[3px] shrink-0" style={{ backgroundColor: tag.color || '#9ca3af' }} />{tag.name}
             </span>
           ))}

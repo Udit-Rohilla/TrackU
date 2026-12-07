@@ -100,3 +100,13 @@
 - Today: phone week strip (`components/today/WeekStrip.jsx`; dots = open tasks due, red = past; tap a day or "Open calendar" → Calendar on that week with that day expanded), and today's routines inline (`components/today/TodayRoutines.jsx`: due/overdue/done today, tick → markDone + Undo, 🔥 streak, "All ›" to Routines) on desktop and phone.
 - Verified (harness, 375 px): tab order, strip, routine tick (0/2 → 1/2 + Undo toast), More tiles, strip tap → Calendar with the day open, no overflow, no console errors. Build OK, lint 10. Not verified: real iPhone.
 - Notes on phone now matches web: opens on the notes list (title folder switcher, search, chips, date groups) → tap a note → editor (Back → list). The separate phone folders home screen and floating New-note button are gone (+ in the header, ＋ in the tab bar). Verified (harness, 375 px): switcher lists Library + folders, picking a folder filters, open note, Back returns to that folder.
+
+## 7 Dec 2026 — Motion v2 + cleaner surfaces (uncommitted)
+- Demo `prototypes/motion-v2.html` approved by Udit ("Apply it").
+- Last tab remembered: AppShell saves the path (`tracku_last_tab`) and reopens on it when the app starts at plain `/`.
+- Page switch fades in from blur 8px (`pageIn` in lib/motion.js; filter ends at `none` so fixed sheets still work).
+- Popovers grow out of their button with blur (scale .7 → 1, `spring.pop`), shrink back with blur on close.
+- Every backdrop (sheets, More/quick add, task window, dialogs, ⌘K) blurs the page behind (6px) with a lighter tint.
+- Phone tab bar is frosted (75% + backdrop blur); its pill moves with `spring.pop`. More tiles: soft fills instead of borders.
+- Board task cards + `.card`: soft grey fill, no border/shadow, radius 2xl. `.eyebrow`: sans semibold instead of mono.
+- Build OK, lint 10 errors (baseline). Browser (phone width, dark, real account, read-only): More sheet blurs page, tiles soft, board cards borderless, no new console errors. Not verified: real iPhone.

@@ -105,7 +105,7 @@ export default function CommandPalette({ session, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[14vh]" onMouseDown={onClose}>
-      <m.div className="absolute inset-0 bg-black/20 dark:bg-black/40"
+      <m.div className="absolute inset-0 bg-black/15 dark:bg-black/40 backdrop-blur-[6px]"
         initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.15 } }} />
       <m.div
         initial={{ opacity: 0, scale: 0.96, y: -8 }}

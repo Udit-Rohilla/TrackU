@@ -33,7 +33,7 @@ export default function FolderDialog({ folder, folders, defaultParent, onSave, o
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end md:items-center justify-center">
-      <m.div className="absolute inset-0 bg-black/25 dark:bg-black/50" {...backdrop} onClick={onClose} />
+      <m.div className="absolute inset-0 bg-black/20 dark:bg-black/50 backdrop-blur-[6px]" {...backdrop} onClick={onClose} />
       <m.form
         onSubmit={submit}
         role="dialog" aria-label={folder ? 'Edit folder' : 'New folder'}

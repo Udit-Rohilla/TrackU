@@ -38,12 +38,12 @@ function Sheet({ onClose, label, children }) {
   }, [onClose])
   return (
     <div className="md:hidden fixed inset-0 z-[70] flex items-end">
-      <m.div className="absolute inset-0 bg-black/25 dark:bg-black/50" {...backdrop} onClick={onClose} />
+      <m.div className="absolute inset-0 bg-black/20 dark:bg-black/50 backdrop-blur-[6px]" {...backdrop} onClick={onClose} />
       <m.div ref={panel} role="dialog" aria-modal="true" aria-label={label}
         initial={{ y: '100%' }} animate={{ y: 0, transition: spring.sheet }} exit={{ y: '100%', transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
         drag="y" dragControls={drag} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.6 }}
         onDragEnd={(_, i) => { if (i.offset.y > 90 || i.velocity.y > 600) onClose() }}
-        className="relative w-full rounded-t-2xl bg-white dark:bg-gray-900 border-t border-gray-200/70 dark:border-white/10 shadow-2xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        className="relative w-full rounded-t-[28px] bg-white dark:bg-gray-900 shadow-2xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {/* Drag from the handle area only, so typing/scrolling inside isn't hijacked. */}
         <div onPointerDown={e => drag.start(e)} className="-mx-4 -mt-2 pt-2 pb-3 touch-none cursor-grab">
           <div className="w-9 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700 mx-auto" />
@@ -93,7 +93,7 @@ export default function MobileTabBar() {
   const moreActive = MORE.some(x => pathname.startsWith(x.to))
   const tab = (isActive, Icon, label) => (
     <Pressable as="span" scale={0.86} className="relative flex flex-col items-center gap-1 w-full">
-      {isActive && <m.span layoutId="tabbar-pill" transition={spring.snappy} className="absolute -top-1 h-8 w-12 rounded-full bg-accent-500/10 dark:bg-accent-400/15" />}
+      {isActive && <m.span layoutId="tabbar-pill" transition={spring.pop} className="absolute -top-1 h-8 w-12 rounded-full bg-accent-500/10 dark:bg-accent-400/15" />}
       <Icon size={21} strokeWidth={isActive ? 2.2 : 1.8} className="relative" />
       <span className="relative">{label}</span>
     </Pressable>
@@ -101,7 +101,7 @@ export default function MobileTabBar() {
   const cls = isActive => clsx('flex-1 flex flex-col items-center justify-center min-h-[54px] text-[11px] font-medium select-none', isActive ? 'text-accent-600 dark:text-accent-400' : 'text-gray-500 dark:text-gray-400')
   return (
     <>
-      <nav className="glass md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200/70 dark:border-white/10 pb-safe" aria-label="Main">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/75 dark:bg-gray-950/75 backdrop-blur-xl backdrop-saturate-150 border-t border-gray-900/[0.06] dark:border-white/[0.06] pb-safe" aria-label="Main">
         <div className="flex items-stretch">
           {MAIN.map((it, i) => it ? (
             <NavLink key={it.to} to={it.to} end={it.to === '/'} className={({ isActive }) => cls(isActive && sheet !== 'more')}>
@@ -126,7 +126,7 @@ export default function MobileTabBar() {
             <div className="grid grid-cols-2 gap-2.5 pb-2">
               {MORE.map(({ to, label, icon: Icon, desc }) => (
                 <NavLink key={to} to={to} onClick={() => setSheet(null)}
-                  className={({ isActive }) => clsx('flex flex-col items-start gap-1 p-3.5 rounded-2xl border text-left active:scale-[0.98] transition-transform', isActive ? 'border-accent-300 dark:border-accent-500/40 bg-accent-500/[0.06] text-accent-700 dark:text-accent-300' : 'border-gray-200 dark:border-white/10 text-gray-900 dark:text-white')}>
+                  className={({ isActive }) => clsx('flex flex-col items-start gap-1 p-3.5 rounded-2xl text-left active:scale-[0.97] transition-transform', isActive ? 'bg-accent-500/[0.08] text-accent-700 dark:text-accent-300' : 'bg-gray-100/80 dark:bg-white/[0.05] text-gray-900 dark:text-white')}>
                   <Icon size={21} strokeWidth={1.8} className="text-accent-600 dark:text-accent-400" />
                   <span className="text-[15px] font-semibold mt-1.5">{label}</span>
                   <span className="text-[12px] text-gray-500 dark:text-gray-400">{desc}</span>

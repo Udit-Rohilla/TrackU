@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Routes, Route, NavLink, useLocation } from 'react-router-dom'
+import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
 } from 'lucide-react'
@@ -26,6 +26,7 @@ import MobileTabBar from '../components/MobileTabBar'
 import * as m from 'motion/react-m'
 import { AnimatePresence } from 'motion/react'
 import { supabase } from '../lib/supabase'
+import { pageIn } from '../lib/motion'
 
 const CommandPalette = lazy(() => import('../components/CommandPalette'))
 
@@ -48,6 +49,8 @@ const NAV_GROUPS = [
     ],
   },
 ]
+
+const LAST_TABS = ['/', '/today', '/calendar', '/notes', '/recurring', '/dashboard', '/settings']
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -93,6 +96,18 @@ export default function AppShell({ session }) {
   const initials = session.user.email?.slice(0, 2).toUpperCase()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+
+  // Reopen on the tab you were last on. Only when the app starts on the plain
+  // home URL, so links like /notes or ?reset=1 still go where they point.
+  const [restored] = useState(() => {
+    if (window.location.pathname !== '/' || window.location.search) return null
+    try { const last = localStorage.getItem('tracku_last_tab'); return last && last !== '/' && LAST_TABS.includes(last) ? last : null } catch { return null }
+  })
+  useEffect(() => { if (restored) navigate(restored, { replace: true }) }, [restored, navigate])
+  useEffect(() => {
+    if (LAST_TABS.includes(location.pathname)) try { localStorage.setItem('tracku_last_tab', location.pathname) } catch { /* private mode */ }
+  }, [location.pathname])
 
   // The server sends reminders at your local time, so it needs this device's
   // time zone. Write it only when it changed (e.g. after travelling).
@@ -183,10 +198,9 @@ export default function AppShell({ session }) {
           <m.div
             key={location.pathname}
             className="flex-1 min-h-0 flex flex-col"
-            // Opacity only: a transform here would break position:fixed sheets inside pages.
-            initial={{ opacity: 0.6 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
+            // No transform here (it would break position:fixed sheets inside pages);
+            // the blur clears to filter:none for the same reason.
+            {...pageIn}
           >
           <Suspense fallback={<div className="flex-1" />}>
           <Routes>

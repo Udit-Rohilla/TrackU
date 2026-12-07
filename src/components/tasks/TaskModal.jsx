@@ -725,7 +725,7 @@ const [selectedTagIds, setSelectedTagIds] = useState(
 
   return (
     <>
-      <div ref={backdropRef} className="fixed inset-0 bg-black/40 dark:bg-black/60 z-[55]" style={{ opacity: 0 }} onClick={() => closeWithAnimation()} />
+      <div ref={backdropRef} className="fixed inset-0 bg-black/25 dark:bg-black/55 backdrop-blur-[6px] z-[55]" style={{ opacity: 0 }} onClick={() => closeWithAnimation()} />
 
       <div className="fixed inset-0 z-[56] flex flex-col justify-end md:items-center md:justify-center pointer-events-none">
         <div
