@@ -7,11 +7,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase, withSessionRetry } from '../lib/supabase'
 import { useToast } from '../components/ui/toastContext'
 
-// Notes data layer (React Query). Folder tree + note list are fetched whole
-// (a personal app: hundreds of rows, not millions); a note's body is fetched
-// only when it's opened.
+import { syncNotes, inheritCheckpoint, pageSize } from '../lib/noteSync'
 
 const LIST_COLS = 'id, folder_id, kind, title, plain_text, pinned, deleted_at, created_at, updated_at'
+const optimisticNotes = new Map()
 // React Query cache keys. Use these everywhere so invalidation hits.
 export const keys = {
   folders: uid => ['note_folders', uid],
@@ -35,9 +34,32 @@ export function useFolders(uid) {
 
 // All notes (list columns only, no body).
 export function useNoteList(uid) {
+  const qc = useQueryClient()
+  const key = keys.list(uid)
   return useQuery({
-    queryKey: keys.list(uid),
-    queryFn: () => must(() => supabase.from('notes').select(LIST_COLS).eq('user_id', uid).neq('kind', 'secret').order('updated_at', { ascending: false })),
+    queryKey: key,
+    enabled: !!uid,
+    structuralSharing: false,
+    queryFn: async ({ signal }) => {
+      const previous = qc.getQueryData(key)
+      if (previous && optimisticNotes.has(uid)) return previous
+      const list = () => supabase.from('notes').select(LIST_COLS).eq('user_id', uid).neq('kind', 'secret')
+      const next = await syncNotes({
+        owner: uid, previous, signal,
+        changes: async cursor => {
+          const { data, error } = await supabase.rpc('notes_sync_changes', {
+            p_expected_owner: uid, p_after_revision: cursor, p_limit: pageSize,
+          }).abortSignal(signal)
+          if (error) throw error
+          return data
+        },
+        fetchRows: ids => must(() => list().in('id', ids).abortSignal(signal)),
+        fullPage: from => must(() => list().order('id').range(from, from + pageSize - 1).abortSignal(signal)),
+      })
+      // Never replace edits made while the request was in flight.
+      const current = qc.getQueryData(key)
+      return current && current !== previous ? current : next
+    },
   })
 }
 
@@ -48,7 +70,7 @@ export function useNote(id) {
     enabled: !!id,
     staleTime: Infinity,          // the open editor is the source of truth while open
     refetchOnWindowFocus: false,
-    queryFn: () => must(() => supabase.from('notes').select('*').eq('id', id).single()),
+    queryFn: () => must(() => supabase.from('notes').select('*').eq('id', id).neq('kind', 'secret').single()),
   })
 }
 
@@ -73,8 +95,20 @@ export function useNotesRealtime(uid) {
 function patchList(qc, uid, fn) {
   const key = keys.list(uid)
   const prev = qc.getQueryData(key)
-  qc.setQueryData(key, old => fn(old || []))
+  qc.setQueryData(key, old => inheritCheckpoint(old, fn(old || [])))
   return () => qc.setQueryData(key, prev)
+}
+
+function beginWrite(qc, uid) {
+  optimisticNotes.set(uid, (optimisticNotes.get(uid) || 0) + 1)
+  return () => {
+    const remaining = optimisticNotes.get(uid) - 1
+    if (remaining) optimisticNotes.set(uid, remaining)
+    else {
+      optimisticNotes.delete(uid)
+      qc.invalidateQueries({ queryKey: keys.list(uid) })
+    }
+  }
 }
 
 // Create / update / trash / restore notes. Optimistic, toast on failure.
@@ -86,18 +120,22 @@ export function useNoteActions(uid) {
   const update = useCallback(async (id, patch, { quiet } = {}) => {
     // Only content changes count as an edit (pin / move / trash keep their place).
     const edited = 'title' in patch || 'content' in patch || 'plain_text' in patch
+    const finish = beginWrite(qc, uid)
     const rollback = patchList(qc, uid, list => list.map(n => n.id === id ? { ...n, ...patch, ...(edited ? { updated_at: new Date().toISOString() } : {}) } : n))
-    const { error } = await withSessionRetry(() => supabase.from('notes').update(patch).eq('id', id))
-    if (error) { rollback(); if (!quiet) fail("Couldn't save"); return false }
-    return true
+    try {
+      const { error } = await withSessionRetry(() => supabase.from('notes').update(patch).eq('id', id))
+      if (error) { rollback(); if (!quiet) fail("Couldn't save"); return false }
+      return true
+    } finally { finish() }
   }, [qc, uid, fail])
 
   const create = useCallback(async (folderId) => {
     const row = { id: crypto.randomUUID(), user_id: uid, folder_id: folderId || null, kind: 'doc', title: '', plain_text: '', content: null, pinned: false, deleted_at: null }
     const now = new Date().toISOString()
+    const finish = beginWrite(qc, uid)
     const rollback = patchList(qc, uid, list => [{ ...row, created_at: now, updated_at: now }, ...list])
     qc.setQueryData(keys.note(row.id), { ...row, created_at: now, updated_at: now })
-    const { error } = await withSessionRetry(() => supabase.from('notes').insert(row))
+    const { error } = await withSessionRetry(() => supabase.from('notes').insert(row)).finally(finish)
     if (error) { rollback(); fail("Couldn't create the note"); return null }
     return row.id
   }, [qc, uid, fail])
@@ -116,8 +154,9 @@ export function useNoteActions(uid) {
   }, [update, toast])
 
   const destroy = useCallback(async (note) => {
+    const finish = beginWrite(qc, uid)
     const rollback = patchList(qc, uid, list => list.filter(n => n.id !== note.id))
-    const { error } = await withSessionRetry(() => supabase.from('notes').delete().eq('id', note.id))
+    const { error } = await withSessionRetry(() => supabase.from('notes').delete().eq('id', note.id)).finally(finish)
     if (error) { rollback(); fail("Couldn't delete") }
   }, [qc, uid, fail])
 
@@ -125,8 +164,9 @@ export function useNoteActions(uid) {
   const discardIfEmpty = useCallback(async (id) => {
     const n = (qc.getQueryData(keys.list(uid)) || []).find(x => x.id === id)
     if (!n || n.deleted_at || n.title.trim() || n.plain_text.trim() || n.pinned) return
+    const finish = beginWrite(qc, uid)
     patchList(qc, uid, list => list.filter(x => x.id !== id))
-    await withSessionRetry(() => supabase.from('notes').delete().eq('id', id).eq('title', '').eq('plain_text', ''))
+    await withSessionRetry(() => supabase.from('notes').delete().eq('id', id).eq('title', '').eq('plain_text', '')).finally(finish)
   }, [qc, uid])
 
   return { update, create, setPinned, trash, restore, destroy, discardIfEmpty }

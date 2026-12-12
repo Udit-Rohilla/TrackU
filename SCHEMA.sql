@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS task_tags (
 
 ALTER TABLE task_tags ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "task_tags: user owns rows" ON task_tags;
 CREATE POLICY "task_tags: user owns rows"
   ON task_tags FOR ALL
   USING (
@@ -133,12 +134,22 @@ CREATE POLICY "task_tags: user owns rows"
       WHERE tasks.id = task_tags.task_id
         AND tasks.user_id = auth.uid()
     )
+    AND EXISTS (
+      SELECT 1 FROM tags
+      WHERE tags.id = task_tags.tag_id
+        AND tags.user_id = auth.uid()
+    )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM tasks
       WHERE tasks.id = task_tags.task_id
         AND tasks.user_id = auth.uid()
+    )
+    AND EXISTS (
+      SELECT 1 FROM tags
+      WHERE tags.id = task_tags.tag_id
+        AND tags.user_id = auth.uid()
     )
   );
 
@@ -163,10 +174,15 @@ CREATE TABLE IF NOT EXISTS subtasks (
 
 ALTER TABLE subtasks ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "subtasks: user owns rows" ON subtasks;
 CREATE POLICY "subtasks: user owns rows"
   ON subtasks FOR ALL
-  USING  (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING  (auth.uid() = user_id AND EXISTS (
+    SELECT 1 FROM tasks WHERE tasks.id = subtasks.task_id AND tasks.user_id = auth.uid()
+  ))
+  WITH CHECK (auth.uid() = user_id AND EXISTS (
+    SELECT 1 FROM tasks WHERE tasks.id = subtasks.task_id AND tasks.user_id = auth.uid()
+  ));
 
 CREATE INDEX IF NOT EXISTS idx_subtasks_task_id ON subtasks (task_id);
 CREATE INDEX IF NOT EXISTS idx_subtasks_user_id ON subtasks (user_id);
@@ -189,10 +205,15 @@ CREATE TABLE IF NOT EXISTS time_logs (
 
 ALTER TABLE time_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "time_logs: user owns rows" ON time_logs;
 CREATE POLICY "time_logs: user owns rows"
   ON time_logs FOR ALL
-  USING  (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING  (auth.uid() = user_id AND EXISTS (
+    SELECT 1 FROM tasks WHERE tasks.id = time_logs.task_id AND tasks.user_id = auth.uid()
+  ))
+  WITH CHECK (auth.uid() = user_id AND EXISTS (
+    SELECT 1 FROM tasks WHERE tasks.id = time_logs.task_id AND tasks.user_id = auth.uid()
+  ));
 
 CREATE INDEX IF NOT EXISTS idx_time_logs_task_id ON time_logs (task_id);
 CREATE INDEX IF NOT EXISTS idx_time_logs_user_id ON time_logs (user_id);
@@ -218,10 +239,15 @@ CREATE TABLE IF NOT EXISTS recurring_history (
 
 ALTER TABLE recurring_history ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "recurring_history: user owns rows" ON recurring_history;
 CREATE POLICY "recurring_history: user owns rows"
   ON recurring_history FOR ALL
-  USING  (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING  (auth.uid() = user_id AND EXISTS (
+    SELECT 1 FROM tasks WHERE tasks.id = recurring_history.task_id AND tasks.user_id = auth.uid()
+  ))
+  WITH CHECK (auth.uid() = user_id AND EXISTS (
+    SELECT 1 FROM tasks WHERE tasks.id = recurring_history.task_id AND tasks.user_id = auth.uid()
+  ));
 
 CREATE INDEX IF NOT EXISTS idx_recurring_history_task_id      ON recurring_history (task_id);
 CREATE INDEX IF NOT EXISTS idx_recurring_history_user_id      ON recurring_history (user_id);
