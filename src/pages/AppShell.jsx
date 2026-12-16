@@ -1,7 +1,7 @@
 // App shell for a signed-in user: sidebar (desktop), phone tab bar, routes and the ⌘K palette.
 // Rendered by App.jsx once a Supabase session exists; every page gets `session` as a prop.
 // Also keeps user_settings.timezone current (server-side reminders depend on it).
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
@@ -104,17 +104,25 @@ export default function AppShell({ session }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
+  const restoredRef = useRef(false)
 
-  // Reopen on the tab you were last on. Only when the app starts on the plain
-  // home URL, so links like /notes or ?reset=1 still go where they point.
-  const [restored] = useState(() => {
-    if (window.location.pathname !== '/' || window.location.search) return null
-    try { const last = localStorage.getItem('tracku_last_tab'); return last && last !== '/' && LAST_TABS.includes(last) ? last : null } catch { return null }
-  })
-  useEffect(() => { if (restored) navigate(restored, { replace: true }) }, [restored, navigate])
+  // Restore once, only for the initial plain home URL. Mark consumed before
+  // navigating so subsequent route changes never reapply stale state.
   useEffect(() => {
+    if (!restoredRef.current) {
+      restoredRef.current = true
+      if (location.pathname === '/' && !location.search && !location.hash) {
+        try {
+          const last = localStorage.getItem('tracku_last_tab')
+          if (last && last !== '/' && LAST_TABS.includes(last)) {
+            navigate(last, { replace: true })
+            return
+          }
+        } catch { /* private mode */ }
+      }
+    }
     if (LAST_TABS.includes(location.pathname)) try { localStorage.setItem('tracku_last_tab', location.pathname) } catch { /* private mode */ }
-  }, [location.pathname])
+  }, [location.pathname, location.search, location.hash, navigate])
 
   // The server sends reminders at your local time, so it needs this device's
   // time zone. Write it only when it changed (e.g. after travelling).
