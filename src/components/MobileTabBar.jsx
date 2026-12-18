@@ -6,7 +6,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, useDragControls } from 'motion/react'
 import * as m from 'motion/react-m'
 import clsx from 'clsx'
-import { Sun, LayoutGrid, CalendarDays, Ellipsis, Plus, NotebookPen, Repeat2, BarChart2, Settings, CheckSquare, FileText } from 'lucide-react'
+import { LockKeyhole, Sun, LayoutGrid, CalendarDays, Ellipsis, Plus, NotebookPen, Repeat2, BarChart2, Settings, CheckSquare, FileText } from 'lucide-react'
 import Pressable from './ui/Pressable'
 import { spring, backdrop } from '../lib/motion'
 import { useToast } from './ui/toastContext'
@@ -21,6 +21,7 @@ const MAIN = [
   { to: '/notes', label: 'Notes', icon: NotebookPen },
 ]
 const MORE = [
+  { to: '/vault', label: 'Vault', icon: LockKeyhole, desc: 'Passwords and secure notes' },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays, desc: 'Week and month' },
   { to: '/recurring', label: 'Routines', icon: Repeat2, desc: 'Habits, streaks, history' },
   { to: '/dashboard', label: 'Stats', icon: BarChart2, desc: 'How your week went' },

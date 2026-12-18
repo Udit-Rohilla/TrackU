@@ -3,15 +3,18 @@
 // the iOS app reads the same columns, so keep that format stable.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
+import { noteTables } from '../../lib/noteTables.js'
+import '../../lib/noteTables.css'
 import StarterKit from '@tiptap/starter-kit'
 import { TaskList } from '@tiptap/extension-task-list'
 import { TaskItem } from '@tiptap/extension-task-item'
 import Placeholder from '@tiptap/extension-placeholder'
+import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import {
   Heading1, Heading2, Bold, Italic, ListChecks, List, Code2, Link2, Pin, Trash2, ChevronLeft, ChevronRight, RotateCcw, PanelLeftClose, PanelLeftOpen,
-  Undo2, Redo2, Strikethrough, ListOrdered, Quote, Minus, IndentIncrease, IndentDecrease, Copy, Share,
+  Undo2, Redo2, Strikethrough, ListOrdered, Quote, Minus, IndentIncrease, IndentDecrease, Copy, Share, LockKeyhole,
 } from 'lucide-react'
 import Pressable from '../ui/Pressable'
 import { useNote, keys } from '../../hooks/useNotes'
@@ -43,6 +46,7 @@ function Empty({ text }) {
 // preferred for pinned/trashed so realtime changes show without refetching the full note.
 function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, onToggleList }) {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const dialog = useDialog()
   const toast = useToast()
   const [title, setTitle] = useState(note.title || '')
@@ -81,6 +85,7 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
         heading: { levels: [1, 2, 3] },
         link: { openOnClick: false, autolink: true, linkOnPaste: false, defaultProtocol: 'https' },
       }),
+      ...noteTables,
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: 'Start writing…  (# heading, [ ] checklist, ``` code)' }),
@@ -178,8 +183,11 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
     if (!html && !plain) return
     e.preventDefault()
     const input = e.currentTarget
-    const next = (input.value.slice(0, input.selectionStart) + (html || plain).title + input.value.slice(input.selectionEnd)).trim()
-    setTitle(next); queue({ title: next })
+    const pastedTitle = (html || plain).title
+    if (pastedTitle) {
+      const next = (input.value.slice(0, input.selectionStart) + pastedTitle + input.value.slice(input.selectionEnd)).trim()
+      setTitle(next); queue({ title: next })
+    }
     const body = html ? html.bodyHtml : textToNodes(plain.body)
     if (!body || (Array.isArray(body) && !body.length)) { editor.commands.focus('start'); return }
     if (editor.isEmpty) editor.chain().setContent(Array.isArray(body) ? { type: 'doc', content: body } : body, { emitUpdate: true }).focus('start').run()
@@ -223,6 +231,15 @@ function Editor({ note, listNote, actions, onBack, showBack, crumb, listHidden, 
           </Pressable>
         ) : (
           <>
+            {note.kind === 'doc' && <button type="button" title="Move to Vault" aria-label="Move to Vault"
+              className="w-9 h-9 grid place-items-center rounded-lg text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/5"
+              onClick={() => {
+                if (status !== 'saved' || Object.keys(pending.current).length) {
+                  toast('Wait for this note to finish saving before moving it.')
+                  return
+                }
+                navigate('/vault', {state:{moveNote:note.id}})
+              }}><LockKeyhole size={16}/></button>}
             <Pressable onClick={copyAll} aria-label="Copy all text" title="Copy all text"
               className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-900/5 dark:hover:bg-white/5">
               <Copy size={16} />

@@ -4,7 +4,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
+  LockKeyhole, LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
 } from 'lucide-react'
 import BoardPage from './BoardPage'
 // Notes (and the Tiptap editor) load only when you open Notes.
@@ -23,6 +23,7 @@ const CalendarPage = lazy(pageImports.calendar)
 const RecurringPage = lazy(pageImports.recurring)
 const DashboardPage = lazy(pageImports.dashboard)
 const SettingsPage = lazy(pageImports.settings)
+const VaultPage = lazy(() => import("./VaultPage"))
 const NotesPage = lazy(pageImports.notes)
 import { loadTaskModal } from '../components/tasks/taskModalLoader'
 import MobileTabBar from '../components/MobileTabBar'
@@ -41,6 +42,7 @@ const NAV_GROUPS = [
       { to: '/',          label: 'Board',    icon: LayoutGrid   },
       { to: '/today',     label: 'Today',    icon: Sun          },
       { to: '/calendar',  label: 'Calendar', icon: CalendarDays },
+      { to: '/vault', label: 'Vault', icon: LockKeyhole },
       { to: '/notes',     label: 'Notes',    icon: NotebookPen  },
     ],
   },
@@ -210,8 +212,12 @@ export default function AppShell({ session }) {
       </aside>
 
       <main className="glass flex-1 overflow-hidden flex flex-col pb-nav-safe md:rounded-2xl md:border md:border-gray-200/70 md:dark:border-white/10 md:shadow-sm">
+          <Suspense fallback={null}>
+            <VaultPage key={session.user.id} account={session.user.id} visible={location.pathname === '/vault'} />
+          </Suspense>
           {/* Each page fades in when you switch to it (no exit → no double render). */}
           <m.div
+            style={location.pathname === '/vault' ? { display: 'none' } : undefined}
             key={location.pathname}
             className="flex-1 min-h-0 flex flex-col"
             // No transform here (it would break position:fixed sheets inside pages);
@@ -220,6 +226,7 @@ export default function AppShell({ session }) {
           >
           <Suspense fallback={<div className="flex-1" />}>
           <Routes>
+            <Route path="/vault" element={null} />
             <Route path="/" element={<BoardPage session={session} />} />
             <Route path="/today" element={<TodayPage session={session} />} />
             <Route path="/recurring" element={<RecurringPage session={session} />} />
