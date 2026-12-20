@@ -36,8 +36,10 @@ export async function openShared(client,account,saved,action,values,live,store=d
     check(bytes.length===32)
     const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
     const base={version:2,account,vault}
+    // Unlocking on another device must pull the original folder IDs.
+    const folders=action==='create' ? ['Personal','Work','Travel'].map(name=>({id:crypto.randomUUID(),name})) : []
     const packet=saved ? {...base,ciphertext:saved.packet.ciphertext} :
-      (await editDocument(base,key,{folders:[],entries:[],revision:crypto.randomUUID(),ancestors:[]})).packet
+      (await editDocument(base,key,{folders,entries:[],revision:crypto.randomUUID(),ancestors:[]})).packet
     const doc=await decryptDocument(packet,key)
     check(live())
     const row=await store(account,{expected:saved?.stamp,packet,binding:saved?.binding,live})
