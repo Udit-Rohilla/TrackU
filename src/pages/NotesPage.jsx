@@ -510,6 +510,7 @@ function ListPane({ sort, setSort, title, folder, notes, loading, trash, selecte
 
 // One note in the list. Swipe right pins (or restores in Trash), swipe left trashes; menu has Move to folder.
 function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpen }) {
+  const navigate = useNavigate()
   const dialog = useDialog()
   const toast = useToast()
   // Show which folder a note lives in, except inside that same folder.
@@ -535,6 +536,11 @@ function NoteRow({ note, active, trash, folders, currentFolderId, actions, onOpe
   ) : (
     <>
       <MenuItem onClick={() => { close(); onOpen() }}>Open</MenuItem>
+      {note.kind === 'doc' && <MenuItem onClick={() => {
+        close()
+        if (active) { toast('Use the lock button in the open note after it saves.'); return }
+        navigate('/vault', {state:{moveNote:note.id}})
+      }}>Move to Vault…</MenuItem>}
       <MenuItem onClick={() => { close(); actions.setPinned(note, !note.pinned) }}>{note.pinned ? 'Unpin' : 'Pin'}</MenuItem>
       <MenuItem onClick={() => { close(); copyFullNote(note).then(ok => toast(ok ? 'Note copied' : "Couldn't copy", ok ? undefined : { tone: 'error' })) }}>Copy all text</MenuItem>
       {folders.length > 0 && <MenuItem onClick={() => setMoving(true)}>Move to folder…</MenuItem>}

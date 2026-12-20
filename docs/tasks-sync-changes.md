@@ -1,0 +1,10 @@
+# Incremental Tasks refresh, 12 December 2026
+
+Local work based on web main 2a44bdb and iOS test/ios-core 50017bd. No production changes.
+
+- migrations/2026-12-12-tasks-incremental-sync.sql creates a per-account revision counter and the latest revision per task ID. Changes to both ends of a moved subtask or tag link, and edits to tag names or colours, refresh the affected cards. Archived and deleted tasks produce removal markers. The feed stores IDs and revisions only. The account check runs on every page.
+- src/pages/BoardPage.jsx and src/lib/taskSync.js load joined cards in batches on initial mount. A mounted Board keeps the cursor across foreground refreshes. Account changes remount it. A browser reload or leaving and remounting the Board starts a fresh list. Existing realtime updates remain enabled. Changes arriving during a refresh win over the response and the next resume replays that batch.
+- iOS stores the cursor with the cached list. Both clients can page through a full task list if the new RPC is missing. Other web pages and supporting lists such as tags and statuses retain their existing refresh paths.
+- tests/taskSync.test.mjs passed six synthetic checks including a 10,000-card load, three updated cards, empty refresh, relationship edits, archive and deletion, account changes, interruptions and concurrent edits. Clean web build and helper lint passed. BoardPage has the same three React hook errors and two warnings as the base revision.
+- scripts/test-tracku-postgres.sh now includes tests/tasks-sync.sql for migration reruns, permissions, owner isolation, pagination, moves, cascade deletes and archive/restore. The shell syntax passed. Local PostgreSQL startup failed because shared memory is unavailable. Exercise this suite and a two-client staging sync before deployment. The initial backfill blocks task writes. Check duration on a representative staging copy. Keep removal markers while offline clients rely on them.
+- Roll back the web and iOS clients first. Keep the additive feed running until no deployed clients use its cursor. Restoring an older database requires invalidating cached cursors and bootstrapping again.

@@ -11,6 +11,7 @@ import { syncNotes, inheritCheckpoint, pageSize } from '../lib/noteSync'
 
 const LIST_COLS = 'id, folder_id, kind, title, plain_text, pinned, deleted_at, created_at, updated_at'
 const optimisticNotes = new Map()
+export const hasPendingNotes = uid => optimisticNotes.has(uid)
 // React Query cache keys. Use these everywhere so invalidation hits.
 export const keys = {
   folders: uid => ['note_folders', uid],
@@ -166,7 +167,7 @@ export function useNoteActions(uid) {
     if (!n || n.deleted_at || n.title.trim() || n.plain_text.trim() || n.pinned) return
     const finish = beginWrite(qc, uid)
     patchList(qc, uid, list => list.filter(x => x.id !== id))
-    await withSessionRetry(() => supabase.from('notes').delete().eq('id', id).eq('title', '').eq('plain_text', '')).finally(finish)
+    await withSessionRetry(() => supabase.from('notes').delete().eq('id', id).neq('kind', 'secret').eq('title', '').eq('plain_text', '')).finally(finish)
   }, [qc, uid])
 
   return { update, create, setPinned, trash, restore, destroy, discardIfEmpty }

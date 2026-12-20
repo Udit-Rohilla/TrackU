@@ -28,6 +28,11 @@ export function docToPlain(doc, depth = 0) {
       case 'blockquote': out.push(docToPlain(n, depth).split('\n').map(l => '> ' + l).join('\n')); break
       case 'codeBlock': out.push(inlineText(n.content)); break
       case 'horizontalRule': out.push(ind + '---'); break
+      case 'table':
+        for (const row of n.content || []) {
+          out.push((row.content || []).map(cell => docToPlain(cell, 0).replace(/\n/g, ' ')).join('\t'))
+        }
+        break
       case 'bulletList': case 'orderedList': case 'taskList':
         (n.content || []).forEach((li, i) => {
           const mark = n.type === 'orderedList' ? `${(n.attrs?.start || 1) + i}.` : n.type === 'taskList' ? (li.attrs?.checked ? '- [x]' : '- [ ]') : '-'
@@ -40,6 +45,11 @@ export function docToPlain(doc, depth = 0) {
     }
   }
   return out.join('\n')
+}
+
+function safeSpan(attrs, key) {
+  const value = attrs?.[key]
+  return Number.isInteger(value) && value > 1 && value <= 100 ? ` ${key}="${value}"` : ''
 }
 
 // ── Tiptap JSON → HTML (what Tiptap itself parses back) ──────
@@ -71,6 +81,10 @@ export function docToHtml(doc) {
       case 'orderedList': return `<ol${n.attrs?.start > 1 ? ` start="${n.attrs.start}"` : ''}>${(n.content || []).map(li => `<li>${docToHtml(li)}</li>`).join('')}</ol>`
       case 'taskList': return `<ul data-type="taskList">${(n.content || []).map(li =>
         `<li data-type="taskItem" data-checked="${li.attrs?.checked ? 'true' : 'false'}">${docToHtml(li)}</li>`).join('')}</ul>`
+      case 'table': return `<table><tbody>${(n.content || []).map(row => `<tr>${(row.content || []).map(cell => {
+        const tag = cell.type === 'tableHeader' ? 'th' : 'td'
+        return `<${tag}${safeSpan(cell.attrs, 'colspan')}${safeSpan(cell.attrs, 'rowspan')}>${docToHtml(cell)}</${tag}>`
+      }).join('')}</tr>`).join('')}</tbody></table>`
       default: return n.content ? docToHtml(n) : ''
     }
   }).join('')
@@ -126,9 +140,60 @@ function linkified(t) {
  */
 export function textToNodes(text) {
   const para = t => { const c = linkified(t); return c.length ? { type: 'paragraph', content: c } : { type: 'paragraph' } }
+  // Every cell needs a paragraph, even if the clipboard left it empty.
+  const tableCell = (value, header = false) => ({
+    type: header ? 'tableHeader' : 'tableCell',
+    content: [para(value.trim())],
+  })
+  // A pipe in ordinary prose is only structural when a delimiter line follows.
+  const pipeCells = line => {
+    const trimmed = line.trim()
+    if (!trimmed.includes('|')) return null
+    const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map(s => s.trim())
+    return cells.length >= 2 ? cells : null
+  }
+  const isPipeDelimiter = cells => cells?.every(cell => /^:?-{3,}:?$/.test(cell))
+  // Require either a Markdown separator or multiple compatible tab-separated rows.
+  const tableAt = (lines, index) => {
+    const header = pipeCells(lines[index])
+    const delimiter = pipeCells(lines[index + 1] || '')
+    if (header && delimiter && delimiter.length === header.length && isPipeDelimiter(delimiter)) {
+      const rows = [{ type: 'tableRow', content: header.map(cell => tableCell(cell, true)) }]
+      let end = index + 2
+      while (end < lines.length) {
+        const cells = pipeCells(lines[end])
+        if (!cells || cells.length !== header.length) break
+        rows.push({ type: 'tableRow', content: cells.map(cell => tableCell(cell)) })
+        end++
+      }
+      return { node: { type: 'table', content: rows }, end }
+    }
+
+    const tsvCells = line => line.includes('\t') ? line.split('\t') : null
+    const firstRow = tsvCells(lines[index])
+    if (!firstRow || firstRow.length < 2 || !firstRow[0].trim()) return null
+    let end = index
+    const rows = []
+    while (end < lines.length) {
+      const cells = tsvCells(lines[end])
+      if (!cells || cells.length !== firstRow.length || !lines[end].trim()) break
+      rows.push({ type: 'tableRow', content: cells.map(cell => tableCell(cell)) })
+      end++
+    }
+    return rows.length >= 2 ? { node: { type: 'table', content: rows }, end } : null
+  }
   const out = []
   let list = null
-  for (const raw of String(text).replace(/\r/g, '').split('\n')) {
+  const lines = String(text).replace(/\r/g, '').split('\n')
+  for (let i = 0; i < lines.length;) {
+    const table = tableAt(lines, i)
+    if (table) {
+      list = null
+      out.push(table.node)
+      i = table.end
+      continue
+    }
+    const raw = lines[i++]
     const line = raw.replace(/\t/g, '  ')
     let m, kind, item
     if ((m = line.match(/^\s*(?:[-*•◦▪]\s*)?\[( |x|X)\]\s+(.*)$/)) || (m = line.match(/^\s*([☐☑✓✔])\s*(.*)$/))) {
@@ -159,6 +224,9 @@ export function splitTitlePaste(text) {
   const lines = String(text).replace(/\r/g, '').split('\n')
   const first = lines.findIndex(l => l.trim())
   if (first === -1 || !lines.slice(first + 1).some(l => l.trim())) return null
+  // A standalone table is body content, so don't promote its header row to the title.
+  const parsed = textToNodes(lines.slice(first).join('\n'))
+  if (parsed[0]?.type === 'table') return { title: '', body: lines.slice(first).join('\n') }
   return { title: lines[first].trim(), body: lines.slice(first + 1).join('\n').replace(/^\n+|\n+$/g, '') }
 }
 
@@ -173,8 +241,14 @@ export function splitTitleHtml(html) {
   doc.querySelectorAll('meta, style, script, title').forEach(el => el.remove())
   // Copies from some apps wrap everything in one <div>/<span>; step into single wrappers.
   let root = doc.body
-  while (root.children.length === 1 && /^(DIV|SPAN|SECTION|ARTICLE|B)$/.test(root.firstElementChild.tagName) && !root.firstElementChild.matches('[data-type]')) root = root.firstElementChild
-  const blocks = [...root.childNodes].filter(n => (n.textContent || '').trim() || n.nodeName === 'HR')
+  while (root.children.length === 1 && ![...root.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && /^(DIV|SPAN|SECTION|ARTICLE|B)$/.test(root.firstElementChild.tagName) && !root.firstElementChild.matches('[data-type]')) root = root.firstElementChild
+  // Ignore clipboard fragment markers. Never turn an entire table into the note title.
+  const blocks = [...root.childNodes].filter(n => n.nodeType !== 8 &&
+    ((n.textContent || '').trim() || n.nodeName === 'HR' || n.nodeName === 'TABLE'))
+  const firstBlock = blocks[0]
+  if (firstBlock?.nodeName === 'TABLE' || firstBlock?.querySelector?.('table')) {
+    return { title: '', bodyHtml: root.innerHTML }
+  }
   if (blocks.length < 2) return null
   const first = blocks[0]
   // A list as the first block has no title line: use its first item and keep the rest of the list.

@@ -1,0 +1,12 @@
+/* Keep wide pasted tables inside the note and let the user scroll across columns. */
+.note-table { max-width: 100%; overflow-x: auto; margin-block: 0.8em; }
+.note-table table { border-collapse: collapse; width: 100%; font-size: 0.94em; }
+.note-table :is(td, th) {
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  padding: 0.5em 0.65em; vertical-align: top; text-align: start;
+  min-width: 7em; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.note-table :is(td, th):first-child { min-width: 2.5em; }
+.note-table th { background: color-mix(in srgb, currentColor 7%, transparent); font-weight: 650; }
+.note-table :is(th, td) > p { margin: 0; }
+.note-table .selectedCell { background: color-mix(in srgb, #8b5cf6 20%, transparent); }

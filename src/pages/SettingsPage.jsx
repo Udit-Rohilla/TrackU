@@ -8,6 +8,7 @@ import { supabase, withSessionRetry } from '../lib/supabase'
 import { useToast } from '../components/ui/toastContext'
 import { sendNtfyNotification } from '../lib/notifications'
 import { applyTheme } from '../lib/appearance'
+import VaultSupport from '../components/settings/VaultSupport'
 import PasswordForm from '../components/settings/PasswordForm'
 import StatusSettings from '../components/settings/StatusSettings'
 import { useDialog } from '../components/ui/dialogContext'
@@ -289,6 +290,7 @@ export default function SettingsPage({ session }) {
               </Row>
               {pwOpen && <div className="px-4 pb-4 -mt-1"><PasswordForm email={session.user.email} requireCurrent submitLabel="Save new password" onDone={() => { setPwOpen(false); toast('Password changed') }} /></div>}
             </Group>
+            {import.meta.env.VITE_VAULT_SUPPORT === 'true' && <VaultSupport key={uid} account={session.user} />}
           </section>
 
           {/* Danger zone */}

@@ -32,6 +32,7 @@ import SortableTagStrip from '../components/board/SortableTagStrip'
 import ColumnTabs from '../components/board/ColumnTabs'
 import { useStatuses } from '../hooks/useStatuses'
 import { statusIdOf, statusPatch, legacyOf, isClosed } from '../lib/statuses'
+import { mergeTasks, syncTasks, taskPageSize } from '../lib/taskSync'
 
 
 const PRIORITY_ORDER = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 }
@@ -66,9 +67,18 @@ function normalizeTasks(data = []) {
 
 // Board page. Props: session (Supabase auth session; its user id scopes queries).
 export default function BoardPage({ session }) {
+  return <AccountBoard key={session.user.id} session={session} />
+}
+
+function AccountBoard({ session }) {
   const toast = useToast()
   const nowMinute = useTick(60_000)
-  const [tasks, setTasks]               = useState([])
+  const [board, setBoard] = useState(() => ({ owner: session.user.id, rows: [], cursor: null }))
+  const tasks = board.rows
+  const setTasks = useCallback(update => setBoard(current => {
+    const rows = typeof update === 'function' ? update(current.rows) : update
+    return rows === current.rows ? current : { ...current, rows }
+  }), [])
   const [allTags, setAllTags]           = useState([])
   const [activeFilter, setActiveFilter] = useState(() => localStorage.getItem('tracku_board_default') || 'all')
   const [sortBy, setSortBy]             = useState(() => localStorage.getItem('tracku_board_sort') || 'position')
@@ -86,6 +96,7 @@ export default function BoardPage({ session }) {
   const [loading, setLoading]           = useState(true)
   const [newTag, setNewTag]             = useState(null)
   const tasksRef       = useRef(tasks)
+  const syncRequest = useRef(null)
   const indicatorRef   = useRef(null)
   const newTagInputRef = useRef(null)
   const pointerY       = useRef(null)   // live cursor Y during a drag
@@ -147,7 +158,11 @@ export default function BoardPage({ session }) {
     }
     setSearchParams({}, { replace: true })
   }, [loading, searchParams])
-  useEffect(() => { fetchTasks(); fetchTags() }, [])
+  useEffect(() => {
+    fetchTasks()
+    fetchTags()
+    return () => syncRequest.current?.abort()
+  }, [])
   // Realtime drops while an iPhone PWA is backgrounded — resync on return.
   useOnResume(() => fetchTasks())
 
@@ -169,7 +184,7 @@ export default function BoardPage({ session }) {
       }),
       onDelete: id => setTasks(prev => prev.filter(t => t.id !== id)),
     })
-  }, [session.user.id])
+  }, [session.user.id, setTasks])
 
   // Running timers tick inside their own <LiveTimer>; the board doesn't re-render per second.
   // Stable callbacks so memoised cards skip re-rendering when the board does.
@@ -182,16 +197,46 @@ export default function BoardPage({ session }) {
   // supabase/functions/send-reminders — so they arrive with the app closed
   // and never twice from two devices.
 
-  // Full reload of the user's non-archived tasks (first load and on app resume).
+  // First load and app resume read only changed task IDs after the owner cursor.
   async function fetchTasks() {
-    const { data } = await supabase
-      .from('tasks')
+    const owner = session.user.id
+    syncRequest.current?.abort()
+    const request = new AbortController()
+    syncRequest.current = request
+    const { signal } = request
+    const before = board
+    const list = () => supabase.from('tasks')
       .select('*, task_tags(tags(id, name, color)), subtasks(id, is_done)')
-      .eq('user_id', session.user.id)
-      .order('position', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: true })
-    setTasks(normalizeTasks((data ?? []).filter(t => t.archived !== true)))
-    setLoading(false)
+      .eq('user_id', owner).eq('archived', false)
+    try {
+      const result = await syncTasks({
+        owner, before, signal,
+        changes: async after => {
+          const { data, error } = await supabase.rpc('tasks_sync_changes', {
+            p_expected_owner: owner, p_after_revision: after, p_limit: taskPageSize,
+          }).abortSignal(signal)
+          if (error) throw error
+          return data
+        },
+        fetchRows: async ids => {
+          const { data, error } = await list().in('id', ids).abortSignal(signal)
+          if (error) throw error
+          return data || []
+        },
+        fullPage: async from => {
+          const { data, error } = await list().order('id').range(from, from + taskPageSize - 1).abortSignal(signal)
+          if (error) throw error
+          return data || []
+        },
+      })
+      if (signal.aborted) return
+      const pull = { ...result, rows: normalizeTasks(result.rows) }
+      setBoard(current => mergeTasks(before, current, pull))
+    } catch {
+      if (!signal.aborted) toast("Couldn't refresh tasks. Try again when connected.", { tone: 'error' })
+    } finally {
+      if (!signal.aborted) setLoading(false)
+    }
   }
 
   // Loads tags in strip order; resets the saved default filter if that tag is gone.

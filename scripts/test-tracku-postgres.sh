@@ -27,4 +27,16 @@ CREATE PUBLICATION supabase_realtime;
 \i migrations/2026-12-12-child-row-ownership.sql
 \i tests/linked-ownership.sql
 \i tests/notes-admin.sql
+\i tests/tasks-sync.sql
+\i tests/vault-sync.sql
+\i tests/owner-requests.sql
+\i tests/owner-sync-control.sql
+\i tests/vault-device-role.sql
+\i tests/vault-shared-lock.sql
+\i tests/vault-recovery.sql
+\i migrations/2026-12-20-vault-admin-rls.sql
+DO $$ BEGIN
+ ASSERT NOT EXISTS(SELECT FROM pg_class WHERE relnamespace IN ('admin_private'::regnamespace,'vault_private'::regnamespace)
+   AND relkind='r' AND NOT relrowsecurity);
+END $$;
 SQL

@@ -1,10 +1,10 @@
 // App shell for a signed-in user: sidebar (desktop), phone tab bar, routes and the ⌘K palette.
 // Rendered by App.jsx once a Supabase session exists; every page gets `session` as a prop.
 // Also keeps user_settings.timezone current (server-side reminders depend on it).
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
+  LockKeyhole, LayoutGrid, Sun, Repeat2, BarChart2, CalendarDays, Settings, Check, Search, NotebookPen,
 } from 'lucide-react'
 import BoardPage from './BoardPage'
 // Notes (and the Tiptap editor) load only when you open Notes.
@@ -23,6 +23,7 @@ const CalendarPage = lazy(pageImports.calendar)
 const RecurringPage = lazy(pageImports.recurring)
 const DashboardPage = lazy(pageImports.dashboard)
 const SettingsPage = lazy(pageImports.settings)
+const VaultPage = lazy(() => import("./VaultPage"))
 const NotesPage = lazy(pageImports.notes)
 import { loadTaskModal } from '../components/tasks/taskModalLoader'
 import MobileTabBar from '../components/MobileTabBar'
@@ -41,6 +42,7 @@ const NAV_GROUPS = [
       { to: '/',          label: 'Board',    icon: LayoutGrid   },
       { to: '/today',     label: 'Today',    icon: Sun          },
       { to: '/calendar',  label: 'Calendar', icon: CalendarDays },
+      { to: '/vault', label: 'Vault', icon: LockKeyhole },
       { to: '/notes',     label: 'Notes',    icon: NotebookPen  },
     ],
   },
@@ -104,17 +106,25 @@ export default function AppShell({ session }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
+  const restoredRef = useRef(false)
 
-  // Reopen on the tab you were last on. Only when the app starts on the plain
-  // home URL, so links like /notes or ?reset=1 still go where they point.
-  const [restored] = useState(() => {
-    if (window.location.pathname !== '/' || window.location.search) return null
-    try { const last = localStorage.getItem('tracku_last_tab'); return last && last !== '/' && LAST_TABS.includes(last) ? last : null } catch { return null }
-  })
-  useEffect(() => { if (restored) navigate(restored, { replace: true }) }, [restored, navigate])
+  // Restore once, only for the initial plain home URL. Mark consumed before
+  // navigating so subsequent route changes never reapply stale state.
   useEffect(() => {
+    if (!restoredRef.current) {
+      restoredRef.current = true
+      if (location.pathname === '/' && !location.search && !location.hash) {
+        try {
+          const last = localStorage.getItem('tracku_last_tab')
+          if (last && last !== '/' && LAST_TABS.includes(last)) {
+            navigate(last, { replace: true })
+            return
+          }
+        } catch { /* private mode */ }
+      }
+    }
     if (LAST_TABS.includes(location.pathname)) try { localStorage.setItem('tracku_last_tab', location.pathname) } catch { /* private mode */ }
-  }, [location.pathname])
+  }, [location.pathname, location.search, location.hash, navigate])
 
   // The server sends reminders at your local time, so it needs this device's
   // time zone. Write it only when it changed (e.g. after travelling).
@@ -202,8 +212,12 @@ export default function AppShell({ session }) {
       </aside>
 
       <main className="glass flex-1 overflow-hidden flex flex-col pb-nav-safe md:rounded-2xl md:border md:border-gray-200/70 md:dark:border-white/10 md:shadow-sm">
+          <Suspense fallback={null}>
+            <VaultPage key={session.user.id} account={session.user.id} visible={location.pathname === '/vault'} />
+          </Suspense>
           {/* Each page fades in when you switch to it (no exit → no double render). */}
           <m.div
+            style={location.pathname === '/vault' ? { display: 'none' } : undefined}
             key={location.pathname}
             className="flex-1 min-h-0 flex flex-col"
             // No transform here (it would break position:fixed sheets inside pages);
@@ -212,6 +226,7 @@ export default function AppShell({ session }) {
           >
           <Suspense fallback={<div className="flex-1" />}>
           <Routes>
+            <Route path="/vault" element={null} />
             <Route path="/" element={<BoardPage session={session} />} />
             <Route path="/today" element={<TodayPage session={session} />} />
             <Route path="/recurring" element={<RecurringPage session={session} />} />

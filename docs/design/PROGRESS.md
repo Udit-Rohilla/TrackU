@@ -110,3 +110,10 @@
 - Phone tab bar is frosted (75% + backdrop blur); its pill moves with `spring.pop`. More tiles: soft fills instead of borders.
 - Board task cards + `.card`: soft grey fill, no border/shadow, radius 2xl. `.eyebrow`: sans semibold instead of mono.
 - Build OK, lint 10 errors (baseline). Browser (phone width, dark, real account, read-only): More sheet blurs page, tiles soft, board cards borderless, no new console errors. Not verified: real iPhone.
+
+## 10 Dec 2026 · Notes table paste
+- Shared table support in the web and iPhone editors. HTML tables keep their formatting, with tab-separated and Markdown fallbacks. Verified a synthetic 17-row round trip, export, Vite build and targeted lint. Device and browser checks pending. Uncommitted and undeployed.
+
+## Web navigation fix · main base 2a44bdb
+
+In src/pages/AppShell.jsx consume the saved last tab once at startup. Later pathname changes update the preference without redirecting. Keep deep links, URL queries and fragments intact. tests/tabRestore.test.mjs reproduces the original Notes → Settings redirect using the shell effects with simulated navigation callbacks and passes on the fix. A separate build using only the navigation fix against HEAD passed, as did both working tree builds and scoped lint. No deployment or live UI verification.
