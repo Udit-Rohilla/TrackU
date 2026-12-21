@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Star, Search, Folder, Plus, Pencil, Trash2, Eye, EyeOff, LockKeyhole, FileText, Download, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, Pin, Search, Folder, Plus, Pencil, Trash2, Eye, EyeOff, LockKeyhole, FileText, Download, Upload } from 'lucide-react';
 const uid = () => crypto.randomUUID().toLowerCase();
 const EMPTY = [];
 const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-indigo-950';
@@ -15,21 +15,35 @@ export default function VaultCollections({
   onExport,
   onImport
 }) {
-  const [folderId, setFolderId] = useState(null);
   const [query, setQuery] = useState('');
-  const [favourites, setFavourites] = useState(false);
+  const [filter, setFilter] = useState('all');
   const [modal, setModal] = useState(null);
   const [draft, setDraft] = useState({});
   const [revealed, setRevealed] = useState({});
   const folders = doc.folders ?? EMPTY,
     entries = doc.entries ?? EMPTY;
-  const activeFolder = folders.find(f => f.id === folderId);
-  const filtered = useMemo(() => entries.filter(e => (folderId === null || e.folder === folderId) && (!favourites || e.favourite) && `${e.title} ${folders.find(f => f.id === e.folder)?.name || 'Unfiled'} ${e.username || ''}`.toLowerCase().includes(query.toLowerCase())), [entries, folders, folderId, favourites, query]);
+  const chips = [
+    {id: 'all', label: 'All'}, {id: 'pinned', label: 'Pinned'},
+    ...folders.map(f => ({id: f.id, label: f.name})),
+    ...(entries.some(e => !e.folder) ? [{id: '', label: 'Unfiled'}] : [])
+  ];
+  const selected = chips.find(c => c.id === filter) ?? chips[0];
+  const folderId = selected.id === 'all' || selected.id === 'pinned' ? null : selected.id;
+  const favourites = selected.id === 'pinned';
+  const term = query.trim().toLowerCase();
+  const names = new Map(folders.map(f => [f.id, f.name]));
+  const filtered = entries.filter(e => (folderId === null || e.folder === folderId) &&
+    (!favourites || e.favourite) &&
+    [e.title, e.username, names.get(e.folder) || 'Unfiled'].some(value => value?.toLowerCase().includes(term)))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  const groups = [
+    {label: 'Pinned', rows: filtered.filter(e => e.favourite)},
+    {label: folderId === null ? 'All items' : selected.label, rows: filtered.filter(e => !e.favourite)}
+  ];
   const commit = async next => (await save(next)) === true;
   const [error, setError] = useState('');
   const home = () => {
-    setFolderId(null);
-    setFavourites(false);
+    setFilter('all');
     setQuery('');
     setRevealed({});
   };
@@ -40,6 +54,7 @@ export default function VaultCollections({
     setError("");
   };
   const openEntry = entry => {
+    setRevealed({});
     setDraft(entry ? {
       ...entry
     } : {
@@ -57,10 +72,11 @@ export default function VaultCollections({
   };
   const saveEntry = async e => {
     e.preventDefault();
-    if (!draft.title.trim()) return setError("Enter an item title.");
+    if (!draft.isNote && !draft.secret) return setError("Enter a password.");
+    if (!draft.isNote && !draft.title.trim()) return setError("Enter an item title.");
     const item = {
       ...draft,
-      title: draft.title.trim(),
+      title: (draft.title || '').trim(),
       id: modal.id || uid()
     };
     if (await commit({
@@ -93,7 +109,7 @@ export default function VaultCollections({
         folder: ''
       } : x)
     });
-    setFolderId(null);
+    setFilter("all");
   };
   return <div inert={busy} className="mx-auto w-full max-w-6xl p-4 text-slate-900 dark:text-slate-100 sm:p-8">
 
@@ -107,7 +123,7 @@ export default function VaultCollections({
         </button>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-indigo-500">Vault</p>
-          <h1 className="text-2xl font-bold">{activeFolder?.name || 'Collections'}</h1>
+          <h1 className="text-2xl font-bold">{selected.id === 'all' ? 'All items' : selected.label}</h1>
         </div>
       </div>
       <div className="flex gap-2">
@@ -126,7 +142,8 @@ export default function VaultCollections({
       </div>
     </header>
 
-    {!activeFolder && <section className="mb-8">
+    <details className="mb-5">
+      <summary className="mb-3 cursor-pointer text-sm font-semibold">Manage folders</summary>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-semibold">Your folders</h2>
         <button onClick={() => {
@@ -144,7 +161,7 @@ export default function VaultCollections({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {folders.map((f, i) => <article key={f.id} className={`group rounded-2xl border p-4 ${['bg-indigo-50 dark:bg-indigo-950/30', 'bg-emerald-50 dark:bg-emerald-950/30', 'bg-amber-50 dark:bg-amber-950/30', 'bg-rose-50 dark:bg-rose-950/30'][i % 4]} border-slate-200 dark:border-slate-800`}>
           <div className="flex justify-between">
-            <button onClick={() => setFolderId(f.id)} className="flex items-center gap-2 font-semibold">
+            <button onClick={() => setFilter(f.id)} className="flex items-center gap-2 font-semibold">
               <Folder size={18} />
               {f.name}
             </button>
@@ -168,7 +185,7 @@ export default function VaultCollections({
           <p className="mt-3 text-xs text-slate-500">{entries.filter(e => e.folder === f.id).length} items</p>
         </article>)}
       </div>
-    </section>}
+    </details>
 
     <section>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -176,34 +193,41 @@ export default function VaultCollections({
           <Search size={16} className="absolute left-3 top-3 text-slate-400" />
           <input value={query} onChange={e => setQuery(e.target.value)} type="search" aria-label="Search Vault" placeholder="Search titles, folders or usernames" className={`${inputClass} pl-9`} />
         </label>
-        <button onClick={() => setFavourites(!favourites)} className={`rounded-xl border px-3 py-2.5 text-sm ${favourites ? 'border-amber-300 bg-amber-50 text-amber-700' : 'dark:border-slate-700'}`}>
-          <Star size={16} className="mr-1 inline" />
-          Favourites
-        </button>
+        <span className="text-sm text-slate-500">{filtered.length} {filtered.length === 1 ? 'item' : 'items'}</span>
+        <div className="flex w-full gap-2 overflow-x-auto py-1">
+          {chips.map(chip => <button key={chip.id} aria-pressed={selected.id === chip.id}
+            onClick={() => { setFilter(chip.id); setRevealed({}); }}
+            className="shrink-0 rounded-full bg-slate-100 px-3 py-2 text-sm font-medium aria-pressed:bg-slate-950 aria-pressed:text-white dark:bg-slate-800 dark:aria-pressed:bg-white dark:aria-pressed:text-black">
+            {chip.id === 'pinned' && <Pin className="mr-1 inline" size={14} />}
+            {chip.label}
+          </button>)}
+        </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      {groups.filter(g => g.rows.length).map(({label, rows}, index) => <section key={index} className="mb-6">
+        <h2 className="mb-3 text-lg font-bold">{label}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map(item => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-start gap-3">
             <div className="rounded-xl bg-indigo-50 p-2 text-indigo-600 dark:bg-indigo-950">
               {item.isNote ? <FileText size={18} /> : <LockKeyhole size={18} />}
             </div>
             <div className="min-w-0 flex-1">
               <h3 className="truncate font-semibold">
-                <button onClick={() => openEntry(item)}>{item.title || "Untitled"}</button>
+                <button onClick={() => openEntry(item)}>{item.title || (item.isNote ? "Untitled note" : "Untitled password")}</button>
               </h3>
               <p className="mt-1 text-xs text-slate-500">
                 {folders.find(f => f.id === item.folder)?.name || 'Unfiled'}
                 {item.username ? ` · ${item.username}` : ''}
               </p>
             </div>
-            <button aria-label="Toggle favourite" onClick={() => commit({
+            <button aria-label={item.favourite ? "Unpin" : "Pin"} onClick={() => commit({
               ...doc,
               entries: entries.map(x => x.id === item.id ? {
                 ...x,
                 favourite: !x.favourite
               } : x)
             })} className={item.favourite ? 'text-amber-500' : 'text-slate-400'}>
-              <Star size={17} fill={item.favourite ? 'currentColor' : 'none'} />
+              <Pin size={17} fill={item.favourite ? 'currentColor' : 'none'} />
             </button>
             {item.isNote && <button type="button" disabled={busy} onClick={()=>onMoveOut(item)}
               className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
@@ -226,24 +250,19 @@ export default function VaultCollections({
           </div>
         </article>)}
       </div>
+      </section>)}
       {filtered.length === 0 && <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-slate-500">No items found.</p>}
     </section>
 
     {modal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label="Vault editor">
-      <section className="max-h-[90dvh] overflow-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900">
-        <div className="mb-5 flex justify-between">
+      <section className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">
             {modal.type === 'folder' ? modal.id ? 'Rename folder' : 'New folder' : modal.id ? 'Edit item' : 'Add item'}
           </h2>
-          <button disabled={busy} className="inline-flex items-center gap-1 text-indigo-500" onClick={() => {
-            if (window.confirm('Discard changes and go back to Vault?')) {
-              closeModal();
-              home();
-            }
-          }}>
-            <ArrowLeft size={16} />
-             Vault home
-          </button>
+          <button type="button" disabled={busy} onClick={() => { if (window.confirm("Discard changes and return to Vault?")) closeModal(); }} className="text-sm text-indigo-500">Cancel</button>
+          {modal.type === 'entry' && <button form="vault-item" type="submit" disabled={busy}
+            className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Save</button>}
         </div>
         {error && <p role="alert" className="my-3 text-red-500">{error}</p>}
         {modal.type === 'folder' ? <form onSubmit={saveFolder} className="space-y-4">
@@ -252,8 +271,8 @@ export default function VaultCollections({
             name: e.target.value
           })} />
           <button disabled={busy} className="w-full rounded-xl bg-indigo-600 py-2.5 font-semibold text-white">Save folder</button>
-        </form> : <form onSubmit={saveEntry} className="space-y-3">
-          <input autoFocus required className={inputClass} placeholder="Title" value={draft.title || ''} onChange={e => setDraft({
+        </form> : <form id="vault-item" onSubmit={saveEntry} className="min-h-0 space-y-3 overflow-y-auto pb-2">
+          <input autoFocus={!draft.isNote} required={!draft.isNote} className={inputClass} placeholder={draft.isNote ? "Title (optional)" : "Title"} value={draft.title || ''} onChange={e => setDraft({
             ...draft,
             title: e.target.value
           })} />
@@ -276,7 +295,7 @@ export default function VaultCollections({
             username: e.target.value
           })} />}
           {draft.sourceBody && <p className="text-sm text-gray-500">Original formatting preserved. Move back to Notes to edit the body.</p>}
-          {draft.isNote ? <textarea readOnly={!!draft.sourceBody} required={!draft.sourceBody} rows={4} className={inputClass} spellCheck={false} placeholder="Note content" value={draft.secret || ''} onChange={e => setDraft({
+          {draft.isNote ? <textarea readOnly={!!draft.sourceBody} rows={4} className={inputClass} spellCheck={false} placeholder="Note content (optional)" value={draft.secret || ''} onChange={e => setDraft({
             ...draft,
             secret: e.target.value
           })} /> : <input required type="password" className={inputClass} autoComplete="new-password" placeholder="Password" value={draft.secret || ''} onChange={e => setDraft({
@@ -288,9 +307,8 @@ export default function VaultCollections({
               ...draft,
               favourite: e.target.checked
             })} />
-            Favourite
+            Pinned
           </label>
-          <button disabled={busy} className="w-full rounded-xl bg-indigo-600 py-2.5 font-semibold text-white">Save item</button>
         </form>}
       </section>
     </div>}

@@ -122,3 +122,13 @@ test('browser restart retries sealed state without exporting it and refuses a co
   row.replica[0]^=1
   await assert.rejects(syncBrowserVault(client,scope,store))
 })
+
+test('pinned notes with optional fields sync without placeholder text', async () => {
+  const {a,b}=await fixture()
+  const notes=[['',''],['Title',''],['','Body']].map(([title,secret])=>({...entry(),title,secret,favourite:true}))
+  a.doc.entries.push(...notes)
+  await a.run()
+  await b.run()
+  assert.equal(b.doc.entries.length,notes.length)
+  for (const note of notes) assert.deepEqual(b.doc.entries.find(e=>e.id===note.id),note)
+})
